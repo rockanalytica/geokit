@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.4.0 (2026-12-20)
+
+Georeferencing, phase 1: World and Scene coordinates in the viewer, and
+coordinate reference systems in a new Python package. The words are in
+GLOSSARY.md (Place); the decisions in ADRs 0001 and 0002.
+
+### @geokit/viewer
+
+New:
+
+- `./frame`: `SceneFrame` (the pick ids and the Scene origin a layer is
+  made with), `NO_FRAME`, `toScene`, `pointToScene`, `pointToWorld`,
+  `boundsToScene`, `planeToScene`, and `chooseOrigin` (the median x and y
+  down to the kilometre, z = 0).
+- `LayerHost`: `frame`, and `toScene` / `toWorld` for the app's camera.
+
+Breaking (ADR 0002): layers take and report World coordinates; only the
+host's Scene origin turns them into what the GPU is given. An app:
+
+- makes the host with its origin: `new LayerHost(renderer, scene, origin)`,
+  fixed for the host's life;
+- gives every layer `host.frame` where it gave `host.ids`, and a
+  `MeasureLine` too;
+- gives World coordinates: `MeshSource.vertices` and
+  `BlockSource.centres` are `Float64Array`, a Frustum's `position`, a
+  Section's `centre`, a clip box and `CloudSource.cube` are World;
+- stops subtracting the origin itself. A Point Cloud's loader is now
+  `load(key, origin)` and subtracts it while decoding; `zOrigin` is gone;
+- reads World coordinates back: a picked point's `position`,
+  `BlockLayer.block`, `MeshLayer.place`. `FrustumLayer.viewFrom` and
+  `poseOf` give the pose in Scene coordinates, for the camera;
+- drops `originAlong`: `sectionPosition` is the World position itself.
+
+### geokit-geo (new, Python)
+
+`python/geokit-geo`: `crs_of`, `crs_name`, `vertical_datum`,
+`suggest_utm`, `search_projected`, `prj_wkt`, `reproject` (heights kept to
+their vertical datum: `height.datum_mismatch` between two that differ,
+`crs.grid_missing` rather than a rough fallback), `EnuFrame`,
+`choose_origin`, and `Problem`. Taken from CloudLabeller by its copyright
+holder (docs/provenance.md).
+
+### The kit
+
+- CI on pull requests and on `main`: `pnpm check`, and the crate on Linux
+  and Windows.
+- `pnpm check` runs ruff and pytest; the domain gate reads `python/`; the
+  licence gate judges the Python package's dependencies (LICENSES.md).
+
 ## 0.3.0 (2026-11-26)
 
 ### @geokit/viewer
