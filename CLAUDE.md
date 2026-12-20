@@ -7,10 +7,13 @@ closed, and CloudLabeller, which is GPL-3). Read README.md first.
 
 - **No app's domain.** Nothing here names an app or its domain words
   (`pnpm domain-gate` lists them). Word comments and names generically.
-- **One-way flow.** Code comes into the kit from GeoScape, by its copyright
-  holder, or is written here. Never copy code into the kit from an app's own
-  code that is not already published under a permissive licence — in
-  particular nothing from CloudLabeller, which is GPL-3.
+- **One-way flow.** Code comes into the kit from an app only by its
+  copyright holder, RockAnalytica, relicensing it here, or is written here.
+  From CloudLabeller (GPL-3) a file comes in only when every line of it is
+  RockAnalytica's: check its authors in git and that nothing in it was
+  taken from elsewhere. Never copy code that others wrote under a licence
+  that is not permissive. Each file taken is listed in `docs/provenance.md`
+  with the commit it came from.
 - **Permissive dependencies only** (LICENSES.md). A dependency that fails
   `pnpm licence-gate` is the maintainer's decision: pinned in
   `exceptions.json`, or its licence added to the allowlist. Never change
