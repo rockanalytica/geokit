@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.5.0 (2026-12-20)
+
+Georeferencing, phase 2: Registrations, fitted in Python and applied and
+drawn in the viewer. One JSON shape crosses between them
+(docs/registration.md), checked by both against `fixtures/registration/`.
+
+### geokit-geo
+
+New:
+
+- `fit(model, points, crs=, max_error=)`: `similarity3d`, `similarity2d`
+  and `affine2d` by least squares, or robust (RANSAC) with `max_error`,
+  which rejects the control points that disagree. Check points stay out of
+  the fit; every point gets its residual, and the Registration its RMS over
+  the fit and over the check points.
+- `fit_frames(frames, world, check=, reference=, crs=)`: several Frames
+  fitted together, through Link points where they share them, with a
+  reference Frame when no point is known in World coordinates. A Frame it
+  cannot fit comes back with the Problem that says why.
+- `Registration` (`apply`, `scale`, `to_json`, `from_json`) and
+  `RegistrationPoint`.
+- Problems: `registration.too_few_points`, `registration.degenerate`,
+  `registration.no_consensus`, `registration.unknown_frame`,
+  `registration.invalid`.
+
+### @geokit/viewer
+
+New:
+
+- `./registration`: `parseRegistration` (checks the JSON shape, with zod;
+  `registration.invalid` otherwise), `applyRegistration`, `applyToPoint`,
+  `dimensionsOf`, and the `Registration` types.
+- `./control`: `ControlPointLayer`, drawing each point where it should be,
+  by shape (control a disc, check a square, link a diamond, rejected a
+  ring), with an arrow from where its Registration puts it, lengthened by
+  `exaggeration`; picked by index. `placedPoints` makes a Registration's
+  points ready for it. New dependency: zod (MIT).
+
+The playground draws a ring of Control points.
+
 ## 0.4.0 (2026-12-20)
 
 Georeferencing, phase 1: World and Scene coordinates in the viewer, and
