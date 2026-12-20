@@ -418,7 +418,7 @@ export class PointCloudLayer {
 
   constructor(
     readonly source: CloudSource,
-    frame: SceneFrame = NO_FRAME,
+    readonly frame: SceneFrame = NO_FRAME,
     /** The clock the retry wait runs on, ms. */
     private readonly now: () => number = () => Date.now(),
   ) {

@@ -15,7 +15,8 @@ import {
 import { describe, expect, it } from "vitest";
 import { type HostRenderer, type Layer, LayerHost, type PickRead } from "./host";
 import { MeshLayer } from "./layers/mesh";
-import { encodePick, type PickPass, type PickTarget } from "./picking";
+import { encodePick, PickIdPool, type PickPass, type PickTarget } from "./picking";
+import { Problem } from "./problem";
 import { boxPlanes, clipBox, keeps, sectionSpec } from "./section";
 
 function fakeRenderer(onRender: (scene: Scene) => void = () => {}) {
@@ -301,6 +302,22 @@ describe("a host far from World zero", () => {
     expect(Object.isFrozen(host.frame)).toBe(true);
     expect(host.toScene([500_010, 7_000_020, 30])).toEqual([10, 20, 30]);
     expect(host.toWorld([10, 20, 30])).toEqual([500_010, 7_000_020, 30]);
+  });
+
+  it("refuses a layer made with another origin, which would be drawn far away", () => {
+    const host = new LayerHost(fakeRenderer(), new Scene(), origin);
+    const mesh = () => ({
+      vertices: new Float64Array([500_000, 7_000_000, 0]),
+      faces: new Uint32Array(),
+    });
+    const view = { colour: "#fff", opacity: 1, mode: "smooth" } as const;
+    // made without the host: its origin is World zero
+    expect(() => host.add(new MeshLayer(mesh(), view))).toThrow(Problem);
+    expect(host.layers).toHaveLength(0);
+    // another host's frame with the same origin is the same place
+    const twin = { ids: new PickIdPool(), origin: [...origin] as [number, number, number] };
+    expect(host.add(new MeshLayer(mesh(), view, twin)).frame.origin).toEqual(origin);
+    expect(host.add(new MeshLayer(mesh(), view, host.frame))).toBeDefined();
   });
 
   it("takes a Section in World coordinates and gives its layers Scene planes", () => {

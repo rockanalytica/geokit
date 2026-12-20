@@ -27,6 +27,7 @@ import {
   type PickTarget,
   toClipPlane,
 } from "./picking";
+import { Problem } from "./problem";
 import type { SectionSpec } from "./section";
 import type { SectionPlane, Vec3 } from "./types";
 
@@ -36,6 +37,8 @@ export interface Layer<V = never> extends Partial<Omit<Pickable, "object">> {
   /** Choose and set what a Viewport draws of the layer: its view, the camera, the Viewport's height in px. */
   apply(view: V, camera: Camera, heightPx: number): void;
   dispose(): void;
+  /** The frame it was made with: a host takes no layer made with another Scene origin. */
+  readonly frame?: SceneFrame;
   /** Draw only where the layer crosses this plane, Scene coordinates, or whole again (null). */
   setCut?(plane: SectionPlane | null): void;
   /** Clip by these planes, Scene coordinates, in the layer's own materials; see `applyClip`. */
@@ -137,9 +140,21 @@ export class LayerHost {
     return pointToWorld(p, this.frame.origin);
   }
 
-  /** Put a layer in the scene, under the section set now. */
+  /**
+   * Put a layer in the scene, under the section set now. A layer made with
+   * another Scene origin, or with none (`NO_FRAME`), would be drawn that far
+   * away: it is refused.
+   */
   add<L extends Layer>(layer: L): L {
     if (this.members.includes(layer)) return layer;
+    const theirs = layer.frame?.origin;
+    const ours = this.frame.origin;
+    if (theirs && theirs.some((c, i) => c !== ours[i]))
+      throw new Problem(
+        "host.other_origin",
+        `a layer made with Scene origin ${theirs.join(", ")} cannot join a host whose origin is ${ours.join(", ")}: make it with host.frame`,
+        { layer: layer.object.name, origin: theirs.join(", "), host: ours.join(", ") },
+      );
     this.members.push(layer);
     this.scene.add(layer.object);
     if (this.section) this.applySection(layer);

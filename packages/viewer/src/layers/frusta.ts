@@ -190,7 +190,7 @@ export class FrustumLayer implements Pickable {
   constructor(
     private readonly frusta: readonly Frustum[],
     view: FrustumView,
-    frame: SceneFrame = NO_FRAME,
+    readonly frame: SceneFrame = NO_FRAME,
   ) {
     this.pickIds = frame.ids;
     this.origin = frame.origin;

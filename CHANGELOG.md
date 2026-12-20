@@ -22,7 +22,8 @@ host's Scene origin turns them into what the GPU is given. An app:
 - makes the host with its origin: `new LayerHost(renderer, scene, origin)`,
   fixed for the host's life;
 - gives every layer `host.frame` where it gave `host.ids`, and a
-  `MeasureLine` too;
+  `MeasureLine` too. `host.add` refuses a layer made with another origin
+  (`host.other_origin`), or with none where the host's is not World zero;
 - gives World coordinates: `MeshSource.vertices` and
   `BlockSource.centres` are `Float64Array`, a Frustum's `position`, a
   Section's `centre`, a clip box and `CloudSource.cube` are World;
@@ -38,8 +39,9 @@ host's Scene origin turns them into what the GPU is given. An app:
 `python/geokit-geo`: `crs_of`, `crs_name`, `vertical_datum`,
 `suggest_utm`, `search_projected`, `prj_wkt`, `reproject` (heights kept to
 their vertical datum: `height.datum_mismatch` between two that differ,
-`crs.grid_missing` rather than a rough fallback), `EnuFrame`,
-`choose_origin`, and `Problem`. Taken from CloudLabeller by its copyright
+`crs.grid_missing` rather than a rough fallback; geocentric coordinates
+go whole through the ellipsoid), `EnuFrame`, `choose_origin`, and
+`Problem`, which pickles whole across processes. Taken from CloudLabeller by its copyright
 holder (docs/provenance.md).
 
 ### The kit

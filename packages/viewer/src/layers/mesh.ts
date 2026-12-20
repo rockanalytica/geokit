@@ -84,7 +84,7 @@ export class MeshLayer implements Pickable {
   constructor(
     private readonly source: MeshSource,
     view: MeshView,
-    frame: SceneFrame = NO_FRAME,
+    readonly frame: SceneFrame = NO_FRAME,
   ) {
     this.pickIds = frame.ids;
     this.origin = frame.origin;

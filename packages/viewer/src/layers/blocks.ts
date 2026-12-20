@@ -104,7 +104,7 @@ export class BlockLayer implements Pickable {
   constructor(
     private readonly source: BlockSource,
     view: ValueView,
-    frame: SceneFrame = NO_FRAME,
+    readonly frame: SceneFrame = NO_FRAME,
   ) {
     this.pickIds = frame.ids;
     const n = Math.floor(source.centres.length / 3);
