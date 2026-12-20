@@ -1,0 +1,128 @@
+"""CRSs, reprojection and ENU frames against known places, offline."""
+
+import numpy as np
+import pytest
+
+from geokit_geo.crs import (
+    ELLIPSOIDAL,
+    EnuFrame,
+    choose_origin,
+    crs_name,
+    prj_wkt,
+    reproject,
+    search_projected,
+    suggest_utm,
+    vertical_datum,
+)
+from geokit_geo.problem import Problem
+
+UTM_23S = "EPSG:31983"  # SIRGAS 2000 / UTM zone 23S, central meridian 45° W
+
+
+def test_an_unknown_crs_is_a_problem():
+    with pytest.raises(Problem) as e:
+        crs_name("EPSG:999999")
+    assert e.value.code == "crs.unknown"
+    assert e.value.params == {"crs": "EPSG:999999"}
+
+
+def test_names_a_crs():
+    assert crs_name(UTM_23S) == "SIRGAS 2000 / UTM zone 23S"
+
+
+def test_tells_where_heights_are_measured_from():
+    assert vertical_datum("EPSG:4979") == ELLIPSOIDAL
+    assert vertical_datum(UTM_23S) is None
+    assert vertical_datum(f"{UTM_23S}+5773") == "EGM96 geoid"
+
+
+def test_suggests_the_national_datum_zone():
+    # Rio de Janeiro: zone 23S, on SIRGAS 2000 rather than WGS 84
+    assert suggest_utm(-43.2, -22.9) == UTM_23S
+    # with no national datum preferred, WGS 84's: the middle of the Pacific
+    assert suggest_utm(-150.0, -10.0) == "EPSG:32705"
+
+
+def test_searches_projected_crs_by_words_or_code():
+    assert ("EPSG:31983", "SIRGAS 2000 / UTM zone 23S") in search_projected("sirgas 23S")
+    assert search_projected("31983")[0][0] == "EPSG:31983"
+    assert len(search_projected("", limit=7)) == 7
+
+
+def test_reprojects_the_central_meridian_on_the_equator_to_the_false_origin():
+    out = reproject(np.array([[-45.0, 0.0, 812.5]]), "EPSG:4326", UTM_23S)
+    np.testing.assert_allclose(out[0, :2], [500_000.0, 10_000_000.0], atol=1e-6)
+    # both sides leave heights unspecified: the height passes through
+    assert out[0, 2] == 812.5
+
+
+def test_reprojects_there_and_back_to_the_millimetre():
+    pts = np.array([[512_345.678, 7_465_432.109, 950.0], [498_000.0, 7_470_000.0, 900.0]])
+    back = reproject(reproject(pts, UTM_23S, "EPSG:4326"), "EPSG:4326", UTM_23S)
+    np.testing.assert_allclose(back, pts, atol=1e-3)
+
+
+def test_converts_no_heights_between_two_datums():
+    with pytest.raises(Problem) as e:
+        reproject(np.zeros((1, 3)), "EPSG:4979", f"{UTM_23S}+5773")
+    assert e.value.code == "height.datum_mismatch"
+    assert e.value.params == {"source": ELLIPSOIDAL, "target": "EGM96 geoid"}
+
+
+def test_a_heightless_side_keeps_heights_as_they_are():
+    out = reproject(np.array([[-45.0, 0.0, 33.0]]), "EPSG:4979", UTM_23S)
+    assert out[0, 2] == 33.0
+
+
+def test_refuses_coordinates_that_are_not_triples():
+    with pytest.raises(Problem) as e:
+        reproject(np.zeros((2, 2)), "EPSG:4326", UTM_23S)
+    assert e.value.code == "crs.bad_points"
+
+
+class TestEnuFrame:
+    frame = EnuFrame(-43.2, -22.9, 10.0)
+
+    def test_puts_its_origin_at_zero(self):
+        enu = self.frame.from_geodetic(np.array([[-43.2, -22.9, 10.0]]))
+        np.testing.assert_allclose(enu, [[0.0, 0.0, 0.0]], atol=1e-6)
+
+    def test_measures_north_along_y_and_up_along_z(self):
+        # one arcsecond of latitude is about 30.7 m there
+        enu = self.frame.from_geodetic(np.array([[-43.2, -22.9 + 1 / 3600, 15.0]]))
+        assert abs(enu[0, 0]) < 1e-3
+        assert 30.0 < enu[0, 1] < 31.5
+        assert enu[0, 2] == pytest.approx(5.0, abs=1e-3)
+
+    def test_goes_to_geodetic_and_back(self):
+        pts = np.array([[120.0, -340.5, 12.25], [0.0, 0.0, 0.0]])
+        np.testing.assert_allclose(
+            self.frame.from_geodetic(self.frame.to_geodetic(pts)), pts, atol=1e-6
+        )
+
+    def test_goes_to_a_projected_crs_as_through_geodetic(self):
+        pts = np.array([[120.0, -340.5, 12.25]])
+        direct = self.frame.to_crs(pts, UTM_23S)
+        via = reproject(self.frame.to_geodetic(pts), "EPSG:4979", UTM_23S)
+        np.testing.assert_allclose(direct, via, atol=1e-9)
+        np.testing.assert_allclose(self.frame.from_crs(direct, UTM_23S), pts, atol=1e-3)
+
+
+def test_writes_a_prj():
+    assert prj_wkt(UTM_23S).startswith("PROJCS[")
+    assert prj_wkt(f"{UTM_23S}+5773")
+
+
+class TestChooseOrigin:
+    def test_takes_the_median_down_to_the_kilometre_and_z_zero(self):
+        pts = np.array(
+            [[500_900, 7_000_100, 900], [501_400, 7_001_900, 950], [501_100, 7_000_800, 920]]
+        )
+        np.testing.assert_array_equal(choose_origin(pts), [501_000, 7_000_000, 0])
+
+    def test_is_not_pulled_away_by_a_stray_far_point(self):
+        pts = np.array([[500_100, 7_000_100, 0], [500_200, 7_000_200, 0], [9_999_999, 0, 0]])
+        np.testing.assert_array_equal(choose_origin(pts), [500_000, 7_000_000, 0])
+
+    def test_is_zero_with_no_finite_point(self):
+        np.testing.assert_array_equal(choose_origin(np.full((1, 3), np.nan)), [0, 0, 0])
