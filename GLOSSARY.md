@@ -90,6 +90,54 @@ What went wrong, as a stable code the page words in its own language, the
 English, and named parameters. The same shape in Rust and TypeScript.
 _Avoid_: error message, error string
 
+## Place
+
+**Georeferencing**:
+Everything that ties data to a place on the Earth: a CRS on each dataset,
+Registration, georeferencing an image, and a map under the scene.
+_Avoid_: geolocation, geotagging
+
+**CRS**:
+The coordinate reference system World coordinates are given in, with the
+vertical datum its heights are measured from. A height is labelled with
+its vertical datum, never silently taken from another.
+_Avoid_: projection (one part of a CRS), SRS, datum (alone)
+
+**Registration**:
+A fitted transform that takes data from its own frame into World
+coordinates, with the Control points it was fitted to and their residuals.
+_Avoid_: georeference (as a noun), alignment, calibration
+
+**Control point**:
+One place known both in a frame's own coordinates and in World
+coordinates. A **check point** is one kept out of the fit, to measure it.
+_Avoid_: GCP, marker, tie point (a point matched between images)
+
+**Frame**:
+A dataset's own coordinate system, before its Registration. When no point
+is known in World coordinates, one **reference Frame** keeps its own
+coordinates and the others are fitted to it.
+_Avoid_: survey, local system, local coordinates
+
+**Link point**:
+A point placed in two or more Frames and not known in World coordinates,
+which ties those Frames together.
+_Avoid_: tie point, shared point
+
+**World coordinates**:
+Where something is in its coordinate reference system, as the data gives
+it, in full double precision.
+_Avoid_: global coordinates, real coordinates, absolute coordinates
+
+**Scene origin**:
+The one point of World coordinates that a scene's coordinates are measured
+from, chosen near the data so the GPU's single precision stays exact.
+_Avoid_: offset, shift, project origin, centre
+
+**Scene coordinates**:
+World coordinates less the Scene origin: what the GPU is given.
+_Avoid_: local coordinates (that is a Frame's), view coordinates
+
 ## Viewing
 
 **Viewer**:
