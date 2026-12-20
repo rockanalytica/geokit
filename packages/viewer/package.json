@@ -1,11 +1,12 @@
 {
   "name": "@geokit/viewer",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./colormap": "./src/colormap.ts",
+    "./control": "./src/layers/control.ts",
     "./direction": "./src/direction.ts",
     "./frame": "./src/frame.ts",
     "./frusta": "./src/layers/frusta.ts",
@@ -14,6 +15,7 @@
     "./legend": "./src/legend.ts",
     "./measure": "./src/measure.ts",
     "./picking": "./src/picking.ts",
+    "./registration": "./src/registration.ts",
     "./section": "./src/section.ts",
     "./value": "./src/layers/value.ts"
   },
@@ -27,7 +29,8 @@
     "playground": "vite playground"
   },
   "dependencies": {
-    "three": "^0.186.0"
+    "three": "^0.186.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

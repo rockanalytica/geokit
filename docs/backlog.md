@@ -61,7 +61,7 @@ certifi and colorama are pinned by exact version in
 by design, and needs the maintainer's yes again. Note that certifi is
 updated every few months.
 
-## Adopting 0.4.0 in the apps
+## Adopting 0.4.0 and 0.5.0 in the apps
 
 ### Both apps must move to World coordinates
 
@@ -79,19 +79,14 @@ are (longitude, latitude, height), not (latitude, longitude, height); and
 heights are never converted between vertical datums. It keeps its own
 geoid conversion until the kit ships grids (below).
 
+Its similarity fits and its fit of several sets together can move to
+`geokit_geo.fit` and `fit_frames` too. Two differences: the reference Frame
+is fitted as the identity, so an app that wants a reference to keep an
+earlier transform applies it to that Frame's points first; and a Frame the
+fit cannot place comes back with its Problem instead of keeping its old
+transform, which the app then keeps itself.
+
 ## Georeferencing, still to come
-
-### Phase 2: Registration (0.5.0)
-
-On `feat/georef-registration`: the 3D similarity fit, plain and robust
-(RANSAC); the 2D similarity and 2D affine fits; fitting several Frames
-together from Control points and Link points, with a reference Frame when
-none is known in World coordinates; residuals per point, check points left
-out of the fit; one Registration JSON shape validated in both languages
-against shared fixtures; and a Control point layer in the viewer, drawing
-each residual as an arrow, check points by their shape. The fitting code
-comes from the second app by its copyright holder, file by file, with each
-file's authorship checked first.
 
 ### Image georeferencing
 
