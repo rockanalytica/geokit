@@ -15,7 +15,8 @@ geographic or geocentric CRS, from a named vertical datum in a compound one,
 and unspecified in a two-dimensional one. Between two CRSs whose datums are
 known and differ, a reprojection fails with ``height.datum_mismatch``. Where
 either side leaves heights unspecified, only the horizontal coordinates are
-reprojected and every height passes through unchanged. A transformation that
+reprojected and every height passes through unchanged; going into a
+geocentric CRS, such heights are taken as ellipsoidal. A transformation that
 needs a PROJ grid that is not installed fails with ``crs.grid_missing``,
 never falling back silently to a rougher one.
 """
@@ -28,6 +29,8 @@ from functools import lru_cache
 import numpy as np
 import pyproj
 from pyproj.aoi import AreaOfInterest
+from pyproj.crs import GeographicCRS
+from pyproj.crs.coordinate_system import Ellipsoidal3DCS
 from pyproj.database import query_crs_info, query_utm_crs_info
 from pyproj.enums import TransformDirection, WktVersion
 from pyproj.exceptions import CRSError
@@ -190,15 +193,33 @@ def reproject(xyz: np.ndarray, source: str, target: str) -> np.ndarray:
             source=above,
             target=below,
         )
+    if above is not None and below is not None:
+        return _moved(pts, src, dst, source, target)
+    # Geocentric X, Y and Z only convert together: go by longitude, latitude
+    # and ellipsoidal height on the same datum, where the height is an axis
+    # of its own that the horizontal step can leave alone.
+    if src.is_geocentric:
+        geo = _geographic_3d(src)
+        pts, src = _moved(pts, src, geo, source, target), geo
+    end = _geographic_3d(dst) if dst.is_geocentric else dst
     out = np.empty_like(pts)
-    if above is None or below is None:
-        t = _checked(src.to_2d(), dst.to_2d(), source, target)
-        out[:, 0], out[:, 1] = _transform(t, pts[:, 0], pts[:, 1])
-        out[:, 2] = pts[:, 2]
-    else:
-        t = _checked(src, dst, source, target)
-        out[:, 0], out[:, 1], out[:, 2] = _transform(t, pts[:, 0], pts[:, 1], pts[:, 2])
+    t = _checked(src.to_2d(), end.to_2d(), source, target)
+    out[:, 0], out[:, 1] = _transform(t, pts[:, 0], pts[:, 1])
+    out[:, 2] = pts[:, 2]
+    return out if end is dst else _moved(out, end, dst, source, target)
+
+
+def _moved(pts: np.ndarray, src: pyproj.CRS, dst: pyproj.CRS, source: str, target: str):
+    """All three coordinates from src to dst, together."""
+    t = _checked(src, dst, source, target)
+    out = np.empty_like(pts)
+    out[:, 0], out[:, 1], out[:, 2] = _transform(t, pts[:, 0], pts[:, 1], pts[:, 2])
     return out
+
+
+def _geographic_3d(crs: pyproj.CRS) -> pyproj.CRS:
+    """Longitude, latitude and ellipsoidal height on a CRS's own datum."""
+    return GeographicCRS(datum=crs.datum, ellipsoidal_cs=Ellipsoidal3DCS())
 
 
 #: Longitude, latitude and ellipsoidal height on WGS 84.

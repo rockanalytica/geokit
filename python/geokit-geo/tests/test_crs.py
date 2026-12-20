@@ -74,6 +74,20 @@ def test_a_heightless_side_keeps_heights_as_they_are():
     assert out[0, 2] == 33.0
 
 
+def test_takes_geocentric_coordinates_whole_to_a_heightless_crs():
+    # a point on the equator at 45° W, 100 m above the ellipsoid
+    ecef = reproject(np.array([[-45.0, 0.0, 100.0]]), "EPSG:4979", "EPSG:4978")
+    out = reproject(ecef, "EPSG:4978", UTM_23S)
+    assert np.allclose(out[0, :2], [500_000.0, 10_000_000.0], atol=1e-3)
+    assert out[0, 2] == pytest.approx(100.0, abs=1e-6)
+
+
+def test_gives_a_heightless_crs_geocentric_coordinates_from_ellipsoidal_heights():
+    ecef = reproject(np.array([[500_000.0, 10_000_000.0, 100.0]]), UTM_23S, "EPSG:4978")
+    back = reproject(ecef, "EPSG:4978", "EPSG:4979")
+    assert np.allclose(back[0], [-45.0, 0.0, 100.0], atol=1e-6)
+
+
 def test_refuses_coordinates_that_are_not_triples():
     with pytest.raises(Problem) as e:
         reproject(np.zeros((2, 2)), "EPSG:4326", UTM_23S)
