@@ -1,6 +1,6 @@
 {
   "name": "geokit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "license": "Apache-2.0",
   "engines": {
@@ -12,8 +12,10 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "domain-gate": "node --test tools/domain-gate/check.test.mjs && node tools/domain-gate/check.mjs",
-    "licence-gate": "node tools/licence-gate/check.mjs && node tools/licence-gate/check_cargo.mjs && node --test tools/licence-gate/check.test.mjs",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm domain-gate && pnpm licence-gate"
+    "licence-gate": "node tools/licence-gate/check.mjs && node tools/licence-gate/check_cargo.mjs && node tools/licence-gate/check_python.mjs && node --test tools/licence-gate/check.test.mjs",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm py:lint && pnpm py:test && pnpm domain-gate && pnpm licence-gate",
+    "py:lint": "uv run --project python/geokit-geo --frozen ruff check python/geokit-geo && uv run --project python/geokit-geo --frozen ruff format --check python/geokit-geo",
+    "py:test": "uv run --project python/geokit-geo --frozen pytest python/geokit-geo"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.0",

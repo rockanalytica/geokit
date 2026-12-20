@@ -66,3 +66,22 @@ test("a crate's licence: cargo's old slash is an OR, and the kit's own crates ar
     ["b"],
   );
 });
+
+test("a Python distribution's licence: the expression, else a one-line License field, and the kit's own not judged", async () => {
+  const { pythonExpression, distributionViolations } = await import("./check_python.mjs");
+  assert.equal(pythonExpression({ expression: "MIT", licence: "whatever" }), "MIT");
+  assert.equal(pythonExpression({ expression: "", licence: "MIT" }), "MIT");
+  assert.equal(
+    pythonExpression({ expression: "", licence: "Copyright (c)\nPermission is..." }),
+    "",
+  );
+  const bad = distributionViolations([
+    { name: "a", version: "1.0.0", expression: "BSD-3-Clause AND 0BSD", licence: "" },
+    { name: "b", version: "1.0.0", expression: "", licence: "GPL-3.0-only" },
+    { name: "geokit-geo", version: "0.4.0", expression: "LicenseRef-Own", licence: "" },
+  ]);
+  assert.deepEqual(
+    bad.map((d) => d.name),
+    ["b"],
+  );
+});

@@ -1,6 +1,6 @@
 // Domain gate (ADR-0001 of the apps that use the kit): the kit names no
-// domain from either app. Every source file under packages/ and crates/ is
-// read, tests included, and any of the words below fails the gate. A word
+// domain from either app. Every source file under packages/, crates/ and
+// python/ is read, tests included, and any of the words below fails the gate. A word
 // added here is a decision; a word removed from here is one too.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -35,8 +35,8 @@ export const FORBIDDEN = [
 ];
 
 const pattern = new RegExp(`\\b(${FORBIDDEN.join("|")})\\b`, "i");
-const SOURCE = /\.(ts|tsx|css|rs|mjs|js|html|glsl|md)$/;
-const SKIP = new Set(["node_modules", "target", "dist"]);
+const SOURCE = /\.(ts|tsx|css|rs|mjs|js|html|glsl|md|py|toml)$/;
+const SKIP = new Set(["node_modules", "target", "dist", ".venv", "__pycache__"]);
 
 /** The forbidden words in `text`, one finding per line that has one. */
 export function findings(text) {
@@ -60,7 +60,7 @@ function* files(dir) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let bad = 0;
   let read = 0;
-  for (const top of ["packages", "crates"]) {
+  for (const top of ["packages", "crates", "python"]) {
     for (const file of files(resolve(root, top))) {
       read++;
       for (const f of findings(readFileSync(file, "utf8"))) {
