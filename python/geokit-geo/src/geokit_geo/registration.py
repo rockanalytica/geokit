@@ -72,7 +72,9 @@ class RegistrationPoint:
         return out
 
 
-@dataclass(frozen=True)
+# eq=False: the generated == and hash would compare numpy arrays and raise;
+# two Registrations are compared through to_json.
+@dataclass(frozen=True, eq=False)
 class Registration:
     """A fitted transform, ``world ≈ linear @ frame + translation``, with its
     points and the root-mean-square residuals: ``rms_fit`` over the points
@@ -102,14 +104,18 @@ class Registration:
             raise _invalid("the transform is not finite")
         object.__setattr__(self, "linear", linear)
         object.__setattr__(self, "translation", translation)
+        # what the readers (from_json, parseRegistration) refuse is refused
+        # here too, so every Registration Python makes can be read back
+        if self.crs is not None and not (isinstance(self.crs, str) and self.crs):
+            raise _invalid("crs must be text or null")
+        for what, v in (("fit", self.rms_fit), ("check", self.rms_check)):
+            if v is not None and not (np.isfinite(v) and v >= 0):
+                raise _invalid(f"rms.{what} must be a finite number, zero or more, or null")
+        ids = [p.id for p in self.points]
+        if len(set(ids)) != len(ids):
+            raise _invalid("point ids must be unique")
         for p in self.points:
-            sizes = {len(p.frame), len(p.world)} | (
-                set() if p.residual is None else {len(p.residual)}
-            )
-            if sizes != {n}:
-                raise _invalid(f"point {p.id} does not have {n} coordinates")
-            if p.use not in get_args(Use):
-                raise _invalid(f"point {p.id} has no such use: {p.use}")
+            _check_point(p, n)
 
     @property
     def dimensions(self) -> int:
@@ -203,9 +209,13 @@ def fit(
     if model not in _DIMENSIONS:
         raise _invalid(f"model must be one of {', '.join(_DIMENSIONS)}")
     n = _DIMENSIONS[model]
+    if crs is not None and not (isinstance(crs, str) and crs):
+        raise _invalid("crs must be text or null")
+    ids = [p.id for p in points]
+    if len(set(ids)) != len(ids):
+        raise _invalid("point ids must be unique")
     for p in points:
-        if len(p.frame) != n or len(p.world) != n:
-            raise _invalid(f"point {p.id} does not have {n} coordinates")
+        _check_point(p, n)
     control = [i for i, p in enumerate(points) if p.use == "control"]
     need = _NEED[model]
     if len(control) < need:
@@ -218,8 +228,6 @@ def fit(
         )
     src = np.array([points[i].frame for i in control], np.float64)
     dst = np.array([points[i].world for i in control], np.float64)
-    if not (np.isfinite(src).all() and np.isfinite(dst).all()):
-        raise _invalid("control points must be finite")
 
     if max_error is None:
         keep = np.ones(len(control), bool)
@@ -297,6 +305,7 @@ def _robust(
 
     rng = np.random.default_rng(seed)
     best: np.ndarray | None = None
+    best_fit: tuple[np.ndarray, np.ndarray] | None = None
     for _ in range(iterations):
         sample = rng.choice(count, need, replace=False)
         try:
@@ -305,9 +314,9 @@ def _robust(
             continue  # a degenerate sample
         mask = agree(linear, translation)
         if best is None or mask.sum() > best.sum():
-            best = mask
+            best, best_fit = mask, (linear, translation)
     got = 0 if best is None else int(best.sum())
-    if best is None or got < need:
+    if best is None or best_fit is None or got < need:
         raise Problem(
             "registration.no_consensus",
             f"fewer than {need} control points agree within {max_error:g}",
@@ -315,14 +324,32 @@ def _robust(
             got=got,
             max_error=max_error,
         )
-    linear, translation = _solve(model, src[best], dst[best])
-    for _ in range(2):
+    # Refit on the agreeing set until it settles (at most three times). An
+    # agreeing set that turns out to lie on one line keeps the last good
+    # transform, and the set that agrees with it.
+    linear, translation = best_fit
+    for _ in range(3):
+        try:
+            linear, translation = _solve(model, src[best], dst[best])
+        except Problem:
+            break
         mask = agree(linear, translation)
         if mask.sum() < need or (mask == best).all():
             break
         best = mask
-        linear, translation = _solve(model, src[best], dst[best])
     return linear, translation, best
+
+
+def _check_point(p: RegistrationPoint, n: int) -> None:
+    """A point of n finite coordinates, with a known use."""
+    if p.use not in get_args(Use):
+        raise _invalid(f"point {p.id} has no such use: {p.use}")
+    sizes = {len(p.frame), len(p.world)} | (set() if p.residual is None else {len(p.residual)})
+    if sizes != {n}:
+        raise _invalid(f"point {p.id} does not have {n} coordinates")
+    values = [*p.frame, *p.world, *(p.residual or ())]
+    if not np.isfinite(np.asarray(values, np.float64)).all():
+        raise _invalid(f"point {p.id} is not finite")
 
 
 def _rms_of(residuals: np.ndarray) -> float | None:
@@ -358,8 +385,8 @@ def _matrix(value: Any, what: str) -> np.ndarray:
 def _rms(value: Any, what: str) -> float | None:
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, int | float) or not value >= 0:
-        raise _invalid(f"rms.{what} must be a number, zero or more, or null")
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise _invalid(f"rms.{what} must be a finite number, zero or more, or null")
     return float(value)
 
 

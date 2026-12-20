@@ -73,3 +73,11 @@ def test_an_unknown_reference_is_a_problem():
     with pytest.raises(Problem) as e:
         fit_frames({"A": A}, {}, reference="Z")
     assert e.value.code == "registration.unknown_frame"
+
+
+def test_check_points_alone_place_no_frame():
+    world = {p: WORLD[p] for p in ["p0", "p1", "p2"]}
+    out = fit_frames({"A": A}, world, check={"p0", "p1", "p2"})
+    assert out.registrations == {}
+    assert out.unfitted["A"].code == "registration.too_few_points"
+    assert out.unfitted["A"].params["got"] == 0

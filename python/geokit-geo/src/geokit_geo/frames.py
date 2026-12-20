@@ -6,9 +6,9 @@ the World coordinates of the points known there. The fit then works
 outward:
 
 1. Points with World coordinates, other than check points, are targets.
-   With none at all, the reference Frame keeps its own coordinates (its
-   Registration is the identity, with no CRS) and its points become the
-   targets.
+   With no World point at all, the reference Frame keeps its own
+   coordinates (its Registration is the identity, with no CRS) and its
+   points become the targets. Check points alone place no Frame.
 2. Each Frame that sees three or more targets gets a 3D similarity fitted
    to them.
 3. A point without World coordinates (a Link point), once fitted Frames
@@ -77,7 +77,9 @@ def fit_frames(
     fitted: dict[str, Registration] = {}
     where_crs = crs
 
-    if not targets and own:
+    # Only with no World point at all, check points included: check points
+    # are in the CRS, so they cannot be measured against a Frame's own
+    if not known and own:
         ref = reference if reference is not None else next(iter(own))
         fitted[ref] = Registration(_MODEL, np.eye(3), np.zeros(3))
         where_crs = None  # World coordinates are the reference Frame's own

@@ -141,3 +141,46 @@ def test_survives_json_and_pickle():
     back = Registration.from_json(json.loads(text))
     assert back.to_json() == r.to_json()
     assert pickle.loads(pickle.dumps(back)).to_json() == r.to_json()
+
+
+def test_every_registration_python_makes_is_one_the_readers_accept():
+    points = _points(SRC[:4], DST[:4])
+    twice = [*points, RegistrationPoint("p0", tuple(SRC[5]), tuple(DST[5]))]
+    for bad in ({"points": twice}, {"points": points, "crs": ""}):
+        with pytest.raises(Problem) as e:
+            fit("similarity3d", **bad)
+        assert e.value.code == "registration.invalid"
+    with pytest.raises(Problem) as e:
+        Registration("similarity3d", np.eye(3), np.zeros(3), rms_fit=float("inf"))
+    assert e.value.code == "registration.invalid"
+
+
+def test_a_point_that_is_not_finite_is_invalid_whatever_its_use():
+    dst = DST.copy()
+    dst[0] = np.nan
+    with pytest.raises(Problem) as e:
+        fit("similarity3d", _points(SRC, dst, {0: "check"}))
+    assert e.value.code == "registration.invalid"
+
+
+def test_a_robust_fit_keeps_its_last_good_transform_when_a_refit_is_degenerate(monkeypatch):
+    import geokit_geo.registration as module
+
+    solve = module._solve
+
+    def minimal_only(model, src, dst):
+        if len(src) > module._NEED[model]:
+            raise Problem("registration.degenerate", "on one line", model=model)
+        return solve(model, src, dst)
+
+    monkeypatch.setattr(module, "_solve", minimal_only)
+    r = fit("similarity3d", _points(SRC, DST), max_error=1.0)
+    assert np.allclose(r.apply(SRC), DST, atol=1e-6)
+
+
+def test_registrations_compare_without_raising():
+    a = fit("similarity3d", _points(SRC, DST))
+    b = fit("similarity3d", _points(SRC, DST))
+    assert a == a
+    assert a != b  # compared by identity: the numbers are compared through to_json
+    assert len({a, b}) == 2
