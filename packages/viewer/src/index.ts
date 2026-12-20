@@ -1,11 +1,13 @@
 // three.js layers the apps share: a point cloud, a mesh, blocks, camera
-// frusta, the value shader they colour through, GPU picking, section planes,
-// a layer host that ties them together, a legend, a measurement and a lasso. Framework-free, and named
+// frusta, control points, the value shader they colour through, GPU picking,
+// section planes, a layer host that ties them together, a legend, a
+// measurement, a lasso, and the Registrations Python fits. Framework-free, and named
 // for no app's domain. The Viewer that draws them is each app's own.
 //
 // This file is the whole public surface (`index.test.ts` pins it). The
 // package's subpaths — `./value`, `./picking`, `./section`, `./direction`,
-// `./host`, `./legend`, `./measure`, `./colormap`, `./frusta`, `./lasso` — are views of the same
+// `./host`, `./legend`, `./measure`, `./colormap`, `./frusta`, `./lasso`, `./control`,
+// `./registration` — are views of the same
 // names, never more.
 
 export const PACKAGE = "@geokit/viewer" as const;
@@ -63,6 +65,16 @@ export {
   markFlags,
   PointCloudLayer,
 } from "./layers/cloud";
+export {
+  ARROW_VERTICES,
+  arrowLines,
+  ControlPointLayer,
+  type ControlPointView,
+  type PlacedPoint,
+  placedPoints,
+  SHAPE,
+  shapeOf,
+} from "./layers/control";
 export {
   FRUSTUM_LINE_VERTICES,
   type Frustum,
@@ -141,6 +153,16 @@ export {
   toClipPlane,
 } from "./picking";
 export { Problem, type ProblemParam } from "./problem";
+export {
+  applyRegistration,
+  applyToPoint,
+  dimensionsOf,
+  parseRegistration,
+  type Registration,
+  type RegistrationModel,
+  type RegistrationPoint,
+  type RegistrationUse,
+} from "./registration";
 export {
   atPosition,
   boxPlanes,

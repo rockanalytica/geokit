@@ -1,5 +1,6 @@
 // The playground: the one place the shaders actually run. A synthetic Point
-// Cloud, a Mesh, a field of Blocks and a ring of camera Frusta, drawn through
+// Cloud, a Mesh, a field of Blocks, a ring of camera Frusta and a ring of
+// Control points with their residual arrows, drawn through
 // a LayerHost, under a Section or a clip box, picked with the mouse, with a
 // legend, a measuring line and a lasso (alt-drag) that marks points. `?selftest` runs the checks a headless browser can read
 // back (see `selftest`), and writes them into #result. Everything stands far
@@ -23,6 +24,7 @@ import {
   type CloudNodePoints,
   type CloudSource,
   type Colormap,
+  ControlPointLayer,
   CYCLE,
   chooseOrigin,
   clipBox,
@@ -37,6 +39,7 @@ import {
   MeshLayer,
   measure,
   type PickHit,
+  type PlacedPoint,
   PointCloudLayer,
   type SectionSpec,
   sectionPosition,
@@ -231,6 +234,24 @@ const frustumView = (highlight: number | null) => ({
 });
 const frusta = host.add(new FrustumLayer(ring(), frustumView(null), host.frame));
 
+/** Eight Control points on a ring 40 m across, with residuals of a few cm. */
+function controlRing(): PlacedPoint[] {
+  const uses = ["control", "control", "check", "link"] as const;
+  return Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * 2 * Math.PI;
+    return {
+      id: `cp${i}`,
+      use: uses[i % 4] ?? "control",
+      rejected: i === 4,
+      world: at(40 * Math.cos(a), 40 * Math.sin(a), 30),
+      residual: [0.04 * Math.cos(3 * a), 0.03 * Math.sin(2 * a), 0.02 * Math.cos(a)],
+    };
+  });
+}
+const ARROWS = 200;
+const controlView = (highlight: number | null) => ({ exaggeration: ARROWS, highlight });
+const controlPoints = host.add(new ControlPointLayer(controlRing(), controlView(null), host.frame));
+
 const lasso = new LassoPath();
 scene.add(lasso.object);
 /** The root node's positions, kept to lasso them. */
@@ -305,6 +326,8 @@ function describe(hit: PickHit | null): string {
   if (t.kind === "point")
     return `point ${t.index} of node ${t.node} at ${t.position.map((c) => c.toFixed(1)).join(", ")}`;
   if (t.kind === "element" && hit.layer === frusta) return `camera ${t.index}`;
+  if (t.kind === "element" && hit.layer === controlPoints)
+    return `control point ${t.index} (arrows ×${ARROWS})`;
   if (t.kind === "element")
     return `block ${t.index} at ${(blockLayer.block(t.index)?.centre ?? []).join(", ")}`;
   return t.kind;
@@ -313,7 +336,8 @@ function describe(hit: PickHit | null): string {
 function where(hit: PickHit | null): Vec3 | null {
   if (!hit) return null;
   if (hit.target.kind === "point") return hit.target.position;
-  if (hit.target.kind === "element") return blockLayer.block(hit.target.index)?.centre ?? null;
+  if (hit.target.kind === "element" && hit.layer === blockLayer)
+    return blockLayer.block(hit.target.index)?.centre ?? null;
   return null;
 }
 
@@ -324,6 +348,11 @@ renderer.domElement.addEventListener("click", (e) => {
   $("status").textContent = `picked ${describe(hit)}`;
   frusta.apply(
     frustumView(hit?.layer === frusta && hit.target.kind === "element" ? hit.target.index : null),
+  );
+  controlPoints.apply(
+    controlView(
+      hit?.layer === controlPoints && hit.target.kind === "element" ? hit.target.index : null,
+    ),
   );
   needsDraw = true;
   const p = where(hit);
