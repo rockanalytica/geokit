@@ -24,6 +24,11 @@ class Problem(Exception):
         self.english = english
         self.params: dict[str, Param] = dict(params)
 
+    def __reduce__(self):
+        # Exception pickles only its args (the English): give back all three,
+        # so a Problem crosses from a worker process whole
+        return (_rebuild, (self.code, self.english, self.params))
+
     def to_json(self) -> dict[str, Any]:
         """The shape the other languages read: params left out when there are none."""
         out: dict[str, Any] = {"code": self.code, "english": self.english}
@@ -33,3 +38,7 @@ class Problem(Exception):
 
     def __repr__(self) -> str:
         return f"Problem({self.code!r}, {self.english!r}, {self.params!r})"
+
+
+def _rebuild(code: str, english: str, params: dict[str, Param]) -> Problem:
+    return Problem(code, english, **params)
