@@ -25,6 +25,16 @@ export {
 } from "./colormap";
 export { directionAngles, planeAttitude, planeNormal, sectionDirection } from "./direction";
 export {
+  boundsToScene,
+  chooseOrigin,
+  NO_FRAME,
+  planeToScene,
+  pointToScene,
+  pointToWorld,
+  type SceneFrame,
+  toScene,
+} from "./frame";
+export {
   type HostRenderer,
   type Layer,
   LayerHost,
@@ -138,7 +148,6 @@ export {
   dot,
   keeps,
   niceStep,
-  originAlong,
   planeCrossing,
   positionRange,
   readingSign,

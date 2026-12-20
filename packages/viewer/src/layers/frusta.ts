@@ -6,7 +6,8 @@
 //
 // Camera axes follow the computer-vision convention: x right, y down, z
 // forward. `rotation` takes camera axes to world axes (world from camera),
-// row-major, so a camera's forward is its third column.
+// row-major, so a camera's forward is its third column. Positions are World
+// coordinates; the lines are drawn, and a pose given, in Scene coordinates.
 //
 // Picking is by frustum: the id pass draws every frustum's lines and a large
 // dot at its apex in that frustum's id, and `resolvePick` gives
@@ -22,13 +23,13 @@ import {
   Points,
   ShaderMaterial,
 } from "three";
+import { NO_FRAME, pointToScene, type SceneFrame } from "../frame";
 import {
   applyClip,
   CLIP_FRAG,
   CLIP_FRAG_PARS,
   CLIP_VERT,
   CLIP_VERT_PARS,
-  NO_PICK_IDS,
   type Pickable,
   type PickIds,
   type PickPass,
@@ -89,11 +90,15 @@ function turn(r: readonly number[], v: Vec3): Vec3 {
   ];
 }
 
-/** The wireframe of one frustum: 8 segments, 16 xyz vertices. */
-export function frustumLines(f: Frustum, size: number): Float32Array {
+/**
+ * The wireframe of one frustum: 8 segments, 16 xyz vertices, Scene
+ * coordinates about `origin` (World coordinates).
+ */
+export function frustumLines(f: Frustum, size: number, origin: Vec3 = [0, 0, 0]): Float32Array {
   const h = size * Math.tan(f.fovY / 2);
   const w = h * f.aspect;
-  const [px, py, pz] = f.position;
+  const apex = pointToScene(f.position, origin);
+  const [px, py, pz] = apex;
   const corner = (x: number, y: number): Vec3 => {
     const d = turn(f.rotation, [x, y, size]);
     return [px + d[0], py + d[1], pz + d[2]];
@@ -107,7 +112,7 @@ export function frustumLines(f: Frustum, size: number): Float32Array {
     k += 3;
   };
   for (const q of c) {
-    put(f.position);
+    put(apex);
     put(q);
   }
   for (let i = 0; i < 4; i++) {
@@ -117,10 +122,10 @@ export function frustumLines(f: Frustum, size: number): Float32Array {
   return out;
 }
 
-/** The scene-camera pose that sees as frustum `f` did. */
-export function poseOf(f: Frustum): FrustumPose {
+/** The scene-camera pose that sees as frustum `f` did, Scene coordinates about `origin`. */
+export function poseOf(f: Frustum, origin: Vec3 = [0, 0, 0]): FrustumPose {
   const fwd = turn(f.rotation, [0, 0, 1]);
-  const [x, y, z] = f.position;
+  const [x, y, z] = pointToScene(f.position, origin);
   return {
     position: [x, y, z],
     target: [x + fwd[0], y + fwd[1], z + fwd[2]],
@@ -179,12 +184,16 @@ export class FrustumLayer implements Pickable {
   private readonly idMaterial: ShaderMaterial;
   private readonly base: number;
   private size = Number.NaN;
+  private readonly pickIds: PickIds;
+  private readonly origin: Vec3;
 
   constructor(
     private readonly frusta: readonly Frustum[],
     view: FrustumView,
-    private readonly pickIds: PickIds = NO_PICK_IDS,
+    frame: SceneFrame = NO_FRAME,
   ) {
+    this.pickIds = frame.ids;
+    this.origin = frame.origin;
     for (const [i, f] of frusta.entries())
       if (f.rotation.length !== 9 || !(f.fovY > 0) || !(f.aspect > 0))
         throw new Problem("frusta.bad_frustum", `frustum ${i} is malformed`, { index: i });
@@ -203,7 +212,7 @@ export class FrustumLayer implements Pickable {
 
     const dg = new BufferGeometry();
     const apex = new Float32Array(n * 3);
-    for (const [i, f] of frusta.entries()) apex.set(f.position, i * 3);
+    for (const [i, f] of frusta.entries()) apex.set(pointToScene(f.position, frame.origin), i * 3);
     dg.setAttribute("position", new Float32BufferAttribute(apex, 3));
     dg.setAttribute("colour", new Float32BufferAttribute(new Float32Array(n * 3), 3));
     dg.setAttribute("aBig", new Float32BufferAttribute(new Float32Array(n), 1));
@@ -224,7 +233,7 @@ export class FrustumLayer implements Pickable {
       });
     this.lineMaterial = material(false);
     this.dotMaterial = material(true);
-    this.base = pickIds.take(n);
+    this.base = this.pickIds.take(n);
     this.idMaterial = pickMaterial({
       vertexHead: PICK_HEAD,
       vertexMain: PICK_MAIN,
@@ -246,7 +255,8 @@ export class FrustumLayer implements Pickable {
       this.size = view.size;
       const pos = this.lines.geometry.getAttribute("position") as Float32BufferAttribute;
       const arr = pos.array as Float32Array;
-      for (const [i, f] of this.frusta.entries()) arr.set(frustumLines(f, view.size), i * 48);
+      for (const [i, f] of this.frusta.entries())
+        arr.set(frustumLines(f, view.size, this.origin), i * 48);
       pos.needsUpdate = true;
     }
     const one = !Array.isArray(view.colours[0]);
@@ -282,13 +292,16 @@ export class FrustumLayer implements Pickable {
     }
   }
 
-  /** Where to put a scene camera to see as frustum `index` did; null for no such frustum. */
+  /**
+   * Where to put the scene's camera to see as frustum `index` did, Scene
+   * coordinates; null for no such frustum.
+   */
   viewFrom(index: number): FrustumPose | null {
     const f = this.frusta[index];
-    return f ? poseOf(f) : null;
+    return f ? poseOf(f, this.origin) : null;
   }
 
-  /** The line vertices drawn now, xyz interleaved, 16 per frustum. */
+  /** The line vertices drawn now, xyz interleaved, 16 per frustum, Scene coordinates. */
   get lineVertices(): Float32Array {
     return this.lines.geometry.getAttribute("position").array as Float32Array;
   }

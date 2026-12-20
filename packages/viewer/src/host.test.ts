@@ -89,9 +89,9 @@ describe("LayerHost.pickAt", () => {
     scene.add(decoy);
     const seen: boolean[] = [];
     const renderer = fakeRenderer(() => seen.push(decoy.visible));
-    const host = new LayerHost(renderer, scene, { read: table({ id: 5 }) });
-    const a = new Fake(host.ids.take(3), 3);
-    const b = new Fake(host.ids.take(2), 2);
+    const host = new LayerHost(renderer, scene, [0, 0, 0], { read: table({ id: 5 }) });
+    const a = new Fake(host.frame.ids.take(3), 3);
+    const b = new Fake(host.frame.ids.take(2), 2);
     host.add(a);
     host.add(b);
     const cam = camera();
@@ -109,9 +109,9 @@ describe("LayerHost.pickAt", () => {
 
   it("is null for the background, for a pixel off the canvas, and with nothing pickable", () => {
     const renderer = fakeRenderer();
-    const host = new LayerHost(renderer, new Scene(), { read: table({ id: 0 }) });
+    const host = new LayerHost(renderer, new Scene(), [0, 0, 0], { read: table({ id: 0 }) });
     expect(host.pickAt(1, 1, camera())).toBeNull();
-    host.add(new Fake(host.ids.take(1), 1));
+    host.add(new Fake(host.frame.ids.take(1), 1));
     expect(host.pickAt(1, 1, camera())).toBeNull();
     const before = renderer.renders;
     expect(host.pickAt(-1, 5, camera())).toBeNull();
@@ -121,8 +121,8 @@ describe("LayerHost.pickAt", () => {
   });
 
   it("is null when no layer owns the id it read", () => {
-    const host = new LayerHost(fakeRenderer(), new Scene(), { read: table({ id: 99 }) });
-    host.add(new Fake(host.ids.take(3), 3));
+    const host = new LayerHost(fakeRenderer(), new Scene(), [0, 0, 0], { read: table({ id: 99 }) });
+    host.add(new Fake(host.frame.ids.take(3), 3));
     expect(host.pickAt(1, 1, camera())).toBeNull();
   });
 
@@ -137,10 +137,12 @@ describe("LayerHost.pickAt", () => {
         blocks: blocks?.object.visible ?? false,
       });
     });
-    const host = new LayerHost(renderer, scene, { read: table({ id: 7, detail: 123456 }) });
-    blocks = host.add(new Fake(host.ids.take(3), 3));
+    const host = new LayerHost(renderer, scene, [0, 0, 0], {
+      read: table({ id: 7, detail: 123456 }),
+    });
+    blocks = host.add(new Fake(host.frame.ids.take(3), 3));
     // ids 4..: the cloud's nodes
-    cloud = host.add(new Fake(host.ids.take(10), 10, true));
+    cloud = host.add(new Fake(host.frame.ids.take(10), 10, true));
     const hit = host.pickAt(3, 3, camera());
     expect(hit?.layer).toBe(cloud);
     expect(hit?.target).toEqual({
@@ -160,8 +162,8 @@ describe("LayerHost.pickAt", () => {
   });
 
   it("restores the camera's own view offset", () => {
-    const host = new LayerHost(fakeRenderer(), new Scene(), { read: table({ id: 1 }) });
-    host.add(new Fake(host.ids.take(1), 1));
+    const host = new LayerHost(fakeRenderer(), new Scene(), [0, 0, 0], { read: table({ id: 1 }) });
+    host.add(new Fake(host.frame.ids.take(1), 1));
     const cam = camera();
     cam.setViewOffset(400, 200, 10, 10, 100, 50);
     host.pickAt(1, 1, cam);
@@ -176,12 +178,12 @@ describe("LayerHost.pickAt", () => {
       const surface = mesh?.object.children[0] as Mesh | undefined;
       during = (surface?.material as { type: string } | undefined)?.type ?? "";
     });
-    const host = new LayerHost(renderer, scene, { read: table({ id: 1 }) });
+    const host = new LayerHost(renderer, scene, [0, 0, 0], { read: table({ id: 1 }) });
     mesh = host.add(
       new MeshLayer(
-        { vertices: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0), faces: Uint32Array.of(0, 1, 2) },
+        { vertices: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0), faces: Uint32Array.of(0, 1, 2) },
         { colour: "#fff", opacity: 1, mode: "smooth" },
-        host.ids,
+        host.frame,
       ),
     );
     expect(host.pickAt(5, 5, camera())?.target).toEqual({ kind: "mesh" });
@@ -196,13 +198,13 @@ describe("LayerHost.setSection", () => {
 
   it("clips by the renderer's planes and hands each layer its cut", () => {
     const renderer = fakeRenderer();
-    const host = new LayerHost(renderer, new Scene());
+    const host = new LayerHost(renderer, new Scene(), [0, 0, 0]);
     const l = host.add(new Fake(1, 1));
     host.setSection(sectionSpec(g, "behind"));
     expect(renderer.clippingPlanes).toHaveLength(1);
     expect(renderer.localClippingEnabled).toBe(false);
     expect(l.clip?.intersect).toBe(false);
-    expect(l.cut).toMatchObject({ distance: -0 });
+    expect((l.cut as { distance: number }).distance).toBeCloseTo(0, 12);
     // the plane is three.js's, with the kit's keep rule: n·p + d ≥ 0
     const p = renderer.clippingPlanes[0];
     expect(p?.distanceToPoint({ x: 0, y: 5, z: 0 } as never)).toBeGreaterThan(0);
@@ -213,7 +215,7 @@ describe("LayerHost.setSection", () => {
   });
 
   it("gives a section set before a layer was added to the layer when it is", () => {
-    const host = new LayerHost(fakeRenderer(), new Scene());
+    const host = new LayerHost(fakeRenderer(), new Scene(), [0, 0, 0]);
     host.setSection(sectionSpec(g, "band"));
     const l = host.add(new Fake(1, 1));
     expect(l.clip?.planes).toHaveLength(2);
@@ -223,7 +225,7 @@ describe("LayerHost.setSection", () => {
   it("clips a box in by the renderer, and a box out by each material", () => {
     const box = { min: [0, 0, 0], max: [10, 10, 10] } as const;
     const renderer = fakeRenderer();
-    const host = new LayerHost(renderer, new Scene());
+    const host = new LayerHost(renderer, new Scene(), [0, 0, 0]);
     const l = host.add(new Fake(1, 1));
     host.setSection(clipBox({ min: [...box.min], max: [...box.max] }, "inside"));
     expect(renderer.clippingPlanes).toHaveLength(6);
@@ -237,12 +239,12 @@ describe("LayerHost.setSection", () => {
   });
 
   it("puts a real Mesh's materials under the planes that cut a box out", () => {
-    const host = new LayerHost(fakeRenderer(), new Scene());
+    const host = new LayerHost(fakeRenderer(), new Scene(), [0, 0, 0]);
     const mesh = host.add(
       new MeshLayer(
-        { vertices: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0), faces: Uint32Array.of(0, 1, 2) },
+        { vertices: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0), faces: Uint32Array.of(0, 1, 2) },
         { colour: "#fff", opacity: 1, mode: "smooth" },
-        host.ids,
+        host.frame,
       ),
     );
     const surface = mesh.object.children[0] as Mesh;
@@ -257,7 +259,7 @@ describe("LayerHost.setSection", () => {
 
   it("removes a layer from the scene without disposing it", () => {
     const scene = new Scene();
-    const host = new LayerHost(fakeRenderer(), scene);
+    const host = new LayerHost(fakeRenderer(), scene, [0, 0, 0]);
     const l = host.add(new Fake(1, 1));
     expect(scene.children).toContain(l.object);
     host.remove(l);
@@ -287,5 +289,36 @@ describe("a clip box", () => {
       expect(keeps(inside, [...p]), `${p} in`).toBe(isIn);
       expect(keeps(outside, [...p]), `${p} out`).toBe(!isIn || p.some((c) => c === 0 || c === 10));
     }
+  });
+});
+
+describe("a host far from World zero", () => {
+  const origin: [number, number, number] = [500_000, 7_000_000, 0];
+
+  it("hands its layers its origin, frozen, and converts points both ways", () => {
+    const host = new LayerHost(fakeRenderer(), new Scene(), origin);
+    expect(host.frame.origin).toEqual(origin);
+    expect(Object.isFrozen(host.frame)).toBe(true);
+    expect(host.toScene([500_010, 7_000_020, 30])).toEqual([10, 20, 30]);
+    expect(host.toWorld([10, 20, 30])).toEqual([500_010, 7_000_020, 30]);
+  });
+
+  it("takes a Section in World coordinates and gives its layers Scene planes", () => {
+    const renderer = fakeRenderer();
+    const host = new LayerHost(renderer, new Scene(), origin);
+    const l = host.add(new Fake(1, 1));
+    // looking north through northing 7 000 050
+    const g = {
+      centre: [500_010, 7_000_050, 0] as [number, number, number],
+      azimuth: 0,
+      plunge: 0,
+      step: 10,
+    };
+    host.setSection(sectionSpec(g, "behind"));
+    expect((l.cut as { distance: number }).distance).toBeCloseTo(-50, 9);
+    const p = renderer.clippingPlanes[0];
+    // "behind" keeps what lies past northing 7 000 050: Scene y 60 is kept, y 40 is not
+    expect(p?.distanceToPoint({ x: 10, y: 60, z: 0 } as never)).toBeGreaterThan(0);
+    expect(p?.distanceToPoint({ x: 10, y: 40, z: 0 } as never)).toBeLessThan(0);
   });
 });

@@ -18,7 +18,7 @@ const view = (over: Partial<ValueView> = {}): ValueView => ({
 });
 
 const source = (): BlockSource => ({
-  centres: Float32Array.of(0, 0, 0, 10, 0, 0, 20, 0, 0),
+  centres: Float64Array.of(0, 0, 0, 10, 0, 0, 20, 0, 0),
   sizes: [10, 10, 5],
   values: [1, Number.NaN, 3],
   kind: "continuous",
@@ -41,7 +41,7 @@ describe("BlockLayer", () => {
   it("takes one id per block, resolves them, and gives them back", () => {
     const pool = new PickIdPool();
     pool.take(4); // another layer's ids: this one starts after them
-    const layer = new BlockLayer(source(), view(), pool);
+    const layer = new BlockLayer(source(), view(), { ids: pool, origin: [0, 0, 0] });
     expect(pool.outstanding).toBe(7);
     expect(layer.resolvePick(4)).toBeNull();
     expect(layer.resolvePick(5)).toEqual({ kind: "element", index: 0 });
@@ -71,7 +71,7 @@ describe("BlockLayer", () => {
 
   it("refuses arrays that do not agree", () => {
     const bad: BlockSource[] = [
-      { ...source(), centres: Float32Array.of(0, 0) },
+      { ...source(), centres: Float64Array.of(0, 0) },
       { ...source(), values: [1] },
       { ...source(), sizes: Float32Array.of(1, 1, 1) },
     ];
@@ -103,6 +103,33 @@ describe("BlockLayer", () => {
     layer.enterPick();
     const id = layer.object.material as unknown as { clippingPlanes: unknown[] };
     expect(id.clippingPlanes).toHaveLength(2);
+    layer.dispose();
+  });
+});
+
+describe("blocks far from World zero", () => {
+  it("place their instances in Scene coordinates and tell a block in World coordinates", () => {
+    const origin: [number, number, number] = [500_000, 7_000_000, 0];
+    const far = {
+      ...source(),
+      centres: Float64Array.of(
+        500_000.5,
+        7_000_000.25,
+        10,
+        500_010,
+        7_000_000,
+        10,
+        500_020,
+        7_000_000,
+        10,
+      ),
+    };
+    const layer = new BlockLayer(far, view(), { ids: new PickIdPool(), origin });
+    const centre = (layer.object as Mesh).geometry.getAttribute(
+      "aCentre",
+    ) as InstancedBufferAttribute;
+    expect([...centre.array.slice(0, 3)]).toEqual([0.5, 0.25, 10]);
+    expect(layer.block(0)?.centre).toEqual([500_000.5, 7_000_000.25, 10]);
     layer.dispose();
   });
 });

@@ -1,8 +1,10 @@
 // The layer host: what the apps' own Viewers each glued by hand. An app's
 // Viewer owns the camera, its controls and the render loop; it hands the host
-// a renderer and a scene, and the host owns what the layers have in common —
-// which layers there are, the id pool, the pick pass and its readback, and
-// the Section's clipping planes and cuts.
+// a renderer, a scene and the Scene origin, and the host owns what the layers
+// have in common — which layers there are, the id pool, the Scene origin
+// (ADR 0002), the pick pass and its readback, and the Section's clipping
+// planes and cuts. What it takes and reports is in World coordinates; the
+// scene it draws into, and the app's camera, are in Scene coordinates.
 
 import {
   type Camera,
@@ -15,6 +17,7 @@ import {
   Vector2,
   WebGLRenderTarget,
 } from "three";
+import { planeToScene, pointToScene, pointToWorld, type SceneFrame } from "./frame";
 import {
   decodePick,
   hideWhatHasNoIds,
@@ -25,7 +28,7 @@ import {
   toClipPlane,
 } from "./picking";
 import type { SectionSpec } from "./section";
-import type { SectionPlane } from "./types";
+import type { SectionPlane, Vec3 } from "./types";
 
 /** What a layer gives the host. Everything beyond the object, `apply` and `dispose` is optional. */
 export interface Layer<V = never> extends Partial<Omit<Pickable, "object">> {
@@ -33,9 +36,9 @@ export interface Layer<V = never> extends Partial<Omit<Pickable, "object">> {
   /** Choose and set what a Viewport draws of the layer: its view, the camera, the Viewport's height in px. */
   apply(view: V, camera: Camera, heightPx: number): void;
   dispose(): void;
-  /** Draw only where the layer crosses this plane, or whole again (null). */
+  /** Draw only where the layer crosses this plane, Scene coordinates, or whole again (null). */
   setCut?(plane: SectionPlane | null): void;
-  /** Clip by these planes in the layer's own materials; see `applyClip`. */
+  /** Clip by these planes, Scene coordinates, in the layer's own materials; see `applyClip`. */
   setClip?(planes: readonly Plane[], intersect: boolean): void;
 }
 
@@ -84,8 +87,11 @@ const isPickable = (l: Layer): l is Layer & Pickable =>
   l.enterPick !== undefined && l.exitPick !== undefined && l.resolvePick !== undefined;
 
 export class LayerHost {
-  /** Hand this to a layer's constructor: ids unique among the layers added to this host. */
-  readonly ids: PickIdPool;
+  /**
+   * Hand this to a layer's constructor: ids unique among the layers added to
+   * this host, and its Scene origin.
+   */
+  readonly frame: SceneFrame;
   private readonly members: Layer[] = [];
   private target: WebGLRenderTarget | null = null;
   private readonly pixel = new Uint8Array(4);
@@ -94,12 +100,20 @@ export class LayerHost {
   private section: SectionSpec | null = null;
   private planes: Plane[] = [];
 
+  /**
+   * `origin` is the Scene origin, World coordinates (`chooseOrigin` offers
+   * one). It is fixed for the host's life: another origin is another host.
+   */
   constructor(
     private readonly renderer: HostRenderer,
     private readonly scene: Scene,
+    origin: Vec3,
     options: LayerHostOptions = {},
   ) {
-    this.ids = options.ids ?? new PickIdPool();
+    this.frame = Object.freeze({
+      ids: options.ids ?? new PickIdPool(),
+      origin: Object.freeze([...origin]) as unknown as Vec3,
+    });
     this.read =
       options.read ??
       (() => {
@@ -111,6 +125,16 @@ export class LayerHost {
 
   get layers(): readonly Layer[] {
     return this.members;
+  }
+
+  /** A point, World to Scene coordinates: where to put the app's camera to look at it. */
+  toScene(p: Vec3): Vec3 {
+    return pointToScene(p, this.frame.origin);
+  }
+
+  /** A point, Scene to World coordinates: what the app's camera's position is in the World. */
+  toWorld(p: Vec3): Vec3 {
+    return pointToWorld(p, this.frame.origin);
   }
 
   /** Put a layer in the scene, under the section set now. */
@@ -134,11 +158,17 @@ export class LayerHost {
    * Clip every layer by a Section's planes and cut those that draw a cut. The
    * renderer's own planes serve what is kept where *all* planes agree; planes
    * that cut a box out are given to each layer's materials instead, since only
-   * a material can clip by "behind all of them". Null shows everything.
+   * a material can clip by "behind all of them". Null shows everything. The
+   * spec is in World coordinates.
    */
   setSection(spec: SectionSpec | null): void {
-    this.section = spec;
-    this.planes = spec ? spec.planes.map((p) => toClipPlane(p, new Plane())) : [];
+    const { origin } = this.frame;
+    this.section = spec && {
+      planes: spec.planes.map((p) => planeToScene(p, origin)),
+      intersect: spec.intersect,
+      cut: spec.cut && planeToScene(spec.cut, origin),
+    };
+    this.planes = this.section ? this.section.planes.map((p) => toClipPlane(p, new Plane())) : [];
     const intersect = spec?.intersect ?? false;
     this.renderer.clippingPlanes = intersect ? [] : this.planes;
     this.renderer.localClippingEnabled = intersect;
