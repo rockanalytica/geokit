@@ -16,13 +16,13 @@ import {
   type Plane,
   ShaderMaterial,
 } from "three";
+import { NO_FRAME, type SceneFrame, toScene } from "../frame";
 import {
   applyClip,
   CLIP_FRAG,
   CLIP_FRAG_PARS,
   CLIP_VERT,
   CLIP_VERT_PARS,
-  NO_PICK_IDS,
   type Pickable,
   type PickIds,
   type PickPass,
@@ -43,8 +43,8 @@ import {
 } from "./value";
 
 export interface BlockSource {
-  /** xyz of each block's centre, interleaved, scene-local. */
-  centres: Float32Array;
+  /** xyz of each block's centre, interleaved, World coordinates. */
+  centres: Float64Array;
   /** The edge lengths along x, y and z: one triple for every block, or a triple each, interleaved. */
   sizes: Vec3 | Float32Array;
   /** A value per block. NaN is missing. A categorical column holds class numbers. */
@@ -99,12 +99,14 @@ export class BlockLayer implements Pickable {
   private readonly material: ShaderMaterial;
   private readonly idMaterial: ShaderMaterial;
   private readonly base: number;
+  private readonly pickIds: PickIds;
 
   constructor(
     private readonly source: BlockSource,
     view: ValueView,
-    private readonly pickIds: PickIds = NO_PICK_IDS,
+    readonly frame: SceneFrame = NO_FRAME,
   ) {
+    this.pickIds = frame.ids;
     const n = Math.floor(source.centres.length / 3);
     const perBlock = !Array.isArray(source.sizes);
     if (source.centres.length !== n * 3)
@@ -123,7 +125,10 @@ export class BlockLayer implements Pickable {
     g.setAttribute("position", box.getAttribute("position"));
     g.setAttribute("normal", box.getAttribute("normal"));
     g.instanceCount = n;
-    g.setAttribute("aCentre", new InstancedBufferAttribute(source.centres, 3));
+    g.setAttribute(
+      "aCentre",
+      new InstancedBufferAttribute(toScene(source.centres, frame.origin), 3),
+    );
     const sizes = perBlock ? (source.sizes as Float32Array) : new Float32Array(n * 3);
     if (!perBlock) {
       const s = source.sizes as Vec3;
@@ -139,7 +144,7 @@ export class BlockLayer implements Pickable {
       uniforms: this.uniforms,
       clipping: true,
     });
-    this.base = pickIds.take(n);
+    this.base = this.pickIds.take(n);
     this.idMaterial = pickMaterial({
       vertexHead: `${BLOCK_ATTRIBUTES} uniform float uBase; flat varying float vId;`,
       vertexMain: `vId = uBase + float(gl_InstanceID); ${BLOCK_PLACE}`,
@@ -159,7 +164,7 @@ export class BlockLayer implements Pickable {
     applyValue(this.uniforms, this.source.kind, view, this.luts);
   }
 
-  /** Where block `index` is: its centre and size, scene-local. */
+  /** Where block `index` is: its centre, World coordinates, and its size. */
   block(index: number): { centre: Vec3; size: Vec3 } | null {
     if (!(index >= 0 && index < this.count)) return null;
     const c = this.source.centres;

@@ -13,6 +13,7 @@ import {
   PointsMaterial,
 } from "three";
 import { directionAngles } from "./direction";
+import { NO_FRAME, type SceneFrame, toScene } from "./frame";
 import type { Vec3 } from "./types";
 import { length, sub } from "./vec";
 
@@ -93,7 +94,11 @@ export class MeasureLine {
     new PointsMaterial({ size: 6, sizeAttenuation: false, depthTest: false }),
   );
 
-  constructor(colour = "#ffd400") {
+  private readonly origin: Vec3;
+
+  /** `frame` is the host's: the line is drawn in its Scene coordinates. */
+  constructor(colour = "#ffd400", frame: SceneFrame = NO_FRAME) {
+    this.origin = frame.origin;
     this.object.name = "Measurement";
     for (const o of [this.line, this.dots]) {
       o.frustumCulled = false;
@@ -108,10 +113,9 @@ export class MeasureLine {
     (this.dots.material as PointsMaterial).color.set(colour);
   }
 
-  /** Draw the line through these points; none draws nothing. */
+  /** Draw the line through these points, World coordinates; none draws nothing. */
   set(points: readonly Vec3[]) {
-    const xyz = new Float32Array(points.length * 3);
-    for (const [i, p] of points.entries()) xyz.set(p, i * 3);
+    const xyz = toScene(points.flat(), this.origin);
     for (const o of [this.line, this.dots]) {
       o.geometry.dispose();
       o.geometry = new BufferGeometry();

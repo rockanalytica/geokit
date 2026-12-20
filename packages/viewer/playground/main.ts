@@ -2,7 +2,8 @@
 // Cloud, a Mesh, a field of Blocks and a ring of camera Frusta, drawn through
 // a LayerHost, under a Section or a clip box, picked with the mouse, with a
 // legend, a measuring line and a lasso (alt-drag) that marks points. `?selftest` runs the checks a headless browser can read
-// back (see `selftest`), and writes them into #result.
+// back (see `selftest`), and writes them into #result. Everything stands far
+// from World zero, as projected coordinates do, so the Scene origin is in play.
 
 import {
   AmbientLight,
@@ -23,6 +24,7 @@ import {
   type CloudSource,
   type Colormap,
   CYCLE,
+  chooseOrigin,
   clipBox,
   EMBER,
   type Frustum,
@@ -37,6 +39,7 @@ import {
   type PickHit,
   PointCloudLayer,
   type SectionSpec,
+  sectionPosition,
   sectionSpec,
   simplifyPath,
   type ValueView,
@@ -68,6 +71,11 @@ function random(seed: number) {
   };
 }
 
+/** Where the synthetic scene stands, World coordinates: an easting and a northing, as a UTM zone gives them. */
+const PLACE: Vec3 = [500_300, 7_000_400, 0];
+/** A synthetic local point, in World coordinates. */
+const at = (x: number, y: number, z: number): Vec3 => [x + PLACE[0], y + PLACE[1], z + PLACE[2]];
+
 const terrain = (x: number, y: number) => 6 * Math.sin(x / 11) * Math.cos(y / 13);
 
 /** An octree over a 100 m cube: a coarse root and eight children of finer points. */
@@ -79,12 +87,15 @@ function cloudSource(): CloudSource {
     const [x, y, z] = [i & 1, (i >> 1) & 1, (i >> 2) & 1];
     nodes.push({ key: `1-${x}-${y}-${z}`, depth: 1, x, y, z, pointCount: 6000 });
   }
-  const load = async (key: string): Promise<CloudNodePoints> => {
-    const pts = await make(key);
+  const load = async (key: string, origin: Vec3): Promise<CloudNodePoints> => {
+    const pts = await make(key, origin);
     if (key === "0-0-0-0") rootPositions = pts.positions;
     return pts;
   };
-  const make = async (key: string): Promise<CloudNodePoints> => {
+  // a real loader subtracts the origin from each decoded World coordinate in
+  // double precision; here the local point plus PLACE less the origin is the same
+  const make = async (key: string, origin: Vec3): Promise<CloudNodePoints> => {
+    const shift = [PLACE[0] - origin[0], PLACE[1] - origin[1], PLACE[2] - origin[2]] as const;
     await new Promise((r) => setTimeout(r, 30));
     const [depth, ix, iy, iz] = key.split("-").map(Number) as [number, number, number, number];
     const n = depth === 0 ? 3000 : 6000;
@@ -98,25 +109,25 @@ function cloudSource(): CloudSource {
       const x = (depth === 0 ? -50 : -50 + ix * 50) + rand() * w;
       const y = (depth === 0 ? -50 : -50 + iy * 50) + rand() * w;
       const z = terrain(x, y) + (rand() - 0.5) * 0.4;
-      positions.set([x, y, z], i * 3);
+      positions.set([x + shift[0], y + shift[1], z + shift[2]], i * 3);
       intensity[i] = 40 + 160 * rand();
       classification[i] = z > 3 ? 5 : z > -3 ? 2 : 1;
       colour.set([120 + z * 10, 160, 120 - z * 8], i * 3);
     }
     return { count: n, positions, intensity, classification, colour };
   };
-  return { cube: [-50, -50, -50, 50, 50, 50], spacing: 3, nodes, load, zOrigin: 0 };
+  return { cube: [...at(-50, -50, -50), ...at(50, 50, 50)], spacing: 3, nodes, load };
 }
 
-function blocks(): { centres: Float32Array; values: Float32Array; count: number } {
+function blocks(): { centres: Float64Array; values: Float32Array; count: number } {
   const [nx, ny, nz] = [16, 16, 6];
-  const centres = new Float32Array(nx * ny * nz * 3);
+  const centres = new Float64Array(nx * ny * nz * 3);
   const values = new Float32Array(nx * ny * nz);
   let k = 0;
   for (let i = 0; i < nx; i++)
     for (let j = 0; j < ny; j++)
       for (let l = 0; l < nz; l++) {
-        centres.set([-45 + i * 5, -45 + j * 5 - 60, -15 + l * 5], k * 3);
+        centres.set(at(-45 + i * 5, -45 + j * 5 - 60, -15 + l * 5), k * 3);
         // a smooth field, with a gap of missing values
         values[k] =
           i === 3 && j === 3 ? Number.NaN : 50 + 40 * Math.sin(i / 3) * Math.cos(j / 4) + l * 5;
@@ -136,24 +147,29 @@ const scene = new Scene();
 scene.add(new AmbientLight(0xffffff, 1.2), new DirectionalLight(0xffffff, 1.5));
 const camera = new PerspectiveCamera(45, 1, 0.5, 2000);
 camera.up.set(0, 0, 1);
-camera.position.set(90, -140, 80);
+const source = cloudSource();
+// the Scene origin from the data: here the octree's corners
+const host = new LayerHost(renderer, scene, chooseOrigin(source.cube));
+// the camera lives in Scene coordinates
+camera.position.set(...host.toScene(at(90, -140, 80)));
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, -20, 0);
+controls.target.set(...host.toScene(at(0, -20, 0)));
 
-const host = new LayerHost(renderer, scene);
-
-const cloud = host.add(new PointCloudLayer(cloudSource(), host.ids));
+const cloud = host.add(new PointCloudLayer(source, host.frame));
 cloud.onChange = () => (needsDraw = true);
 
 const ico = new IcosahedronGeometry(12, 2);
 const mesh = host.add(
   new MeshLayer(
     {
-      vertices: Float32Array.from(ico.getAttribute("position").array),
+      vertices: Float64Array.from(
+        ico.getAttribute("position").array,
+        (v, i) => v + (PLACE[i % 3] ?? 0),
+      ),
       faces: Uint32Array.from({ length: ico.getAttribute("position").count }, (_, i) => i),
     },
     { colour: "#4aa3df", opacity: 0.9, mode: "smooth" },
-    host.ids,
+    host.frame,
   ),
 );
 mesh.setOffset([20, 20, 25]);
@@ -177,11 +193,11 @@ const blockLayer = host.add(
   new BlockLayer(
     { centres: field.centres, sizes: [4.5, 4.5, 4.5], values: field.values, kind: "continuous" },
     blockView(EMBER),
-    host.ids,
+    host.frame,
   ),
 );
 
-const line = new MeasureLine();
+const line = new MeasureLine(undefined, host.frame);
 scene.add(line.object);
 
 /** Twelve cameras on a ring 60 m up, each looking at the middle. */
@@ -189,10 +205,10 @@ function ring(): Frustum[] {
   const out: Frustum[] = [];
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * 2 * Math.PI;
-    const p: Vec3 = [80 * Math.cos(a), 80 * Math.sin(a), 60];
+    const local: Vec3 = [80 * Math.cos(a), 80 * Math.sin(a), 60];
     // z forward towards the middle, x right along the ring, y down = z × x
-    const len = Math.hypot(p[0], p[1], p[2]);
-    const z: Vec3 = [-p[0] / len, -p[1] / len, -p[2] / len];
+    const len = Math.hypot(local[0], local[1], local[2]);
+    const z: Vec3 = [-local[0] / len, -local[1] / len, -local[2] / len];
     const x: Vec3 = [-Math.sin(a), Math.cos(a), 0];
     const y: Vec3 = [
       z[1] * x[2] - z[2] * x[1],
@@ -200,7 +216,7 @@ function ring(): Frustum[] {
       z[0] * x[1] - z[1] * x[0],
     ];
     out.push({
-      position: p,
+      position: at(...local),
       rotation: [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]],
       fovY: 0.8,
       aspect: 1.5,
@@ -213,7 +229,7 @@ const frustumView = (highlight: number | null) => ({
   colours: [255, 204, 0] as [number, number, number],
   highlight,
 });
-const frusta = host.add(new FrustumLayer(ring(), frustumView(null), host.ids));
+const frusta = host.add(new FrustumLayer(ring(), frustumView(null), host.frame));
 
 const lasso = new LassoPath();
 scene.add(lasso.object);
@@ -250,17 +266,18 @@ function section(): SectionSpec | null {
   if (keep === "none") return null;
   if (keep === "box-in" || keep === "box-out") {
     const v = Number($<HTMLInputElement>("position").value);
-    const box = { min: [v - 40, -110, -50] as Vec3, max: [v + 40, 50, 50] as Vec3 };
+    const box = { min: at(v - 40, -110, -50), max: at(v + 40, 50, 50) };
     return clipBox(box, keep === "box-in" ? "inside" : "outside");
   }
   const g = {
-    centre: [0, 0, 0] as Vec3,
+    centre: PLACE,
     azimuth: Number($<HTMLInputElement>("azimuth").value),
     plunge: Number($<HTMLInputElement>("plunge").value),
     step: 10,
   };
-  const at = atPosition(g, Number($<HTMLInputElement>("position").value));
-  return sectionSpec(at, keep as "behind" | "front" | "band");
+  // the slider moves the Section from the middle of the scene
+  const moved = atPosition(g, sectionPosition(g) + Number($<HTMLInputElement>("position").value));
+  return sectionSpec(moved, keep as "behind" | "front" | "band");
 }
 
 function refresh() {

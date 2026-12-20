@@ -8,7 +8,7 @@ import { MeshLayer, type MeshSource, type MeshView } from "./mesh";
 
 // a unit tetrahedron, from the origin along each axis
 const tetra = (): MeshSource => ({
-  vertices: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1),
+  vertices: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1),
   faces: Uint32Array.of(0, 1, 2, 0, 1, 3, 0, 2, 3, 1, 2, 3),
 });
 const view = (over: Partial<MeshView> = {}): MeshView => ({
@@ -68,11 +68,31 @@ describe("MeshLayer", () => {
 
   it("takes one pick id, resolves it as the mesh, and gives it back", () => {
     const pool = new PickIdPool();
-    const layer = new MeshLayer(tetra(), view(), pool);
+    const layer = new MeshLayer(tetra(), view(), { ids: pool, origin: [0, 0, 0] });
     expect(pool.outstanding).toBe(1);
     expect(layer.resolvePick(1)).toEqual({ kind: "mesh" });
     expect(layer.resolvePick(2)).toBeNull();
     layer.dispose();
     expect(pool.outstanding).toBe(0);
+  });
+});
+
+describe("a mesh far from World zero", () => {
+  const origin: [number, number, number] = [500_000, 7_000_000, 0];
+  const far = (): MeshSource => ({
+    vertices: Float64Array.from(tetra().vertices, (v, i) => v + (origin[i % 3] ?? 0)),
+    faces: tetra().faces,
+  });
+
+  it("gives the GPU Scene coordinates and tells its place in World coordinates", () => {
+    const layer = new MeshLayer(far(), view(), { ids: new PickIdPool(), origin });
+    const surface = layer.object.children[0] as unknown as {
+      geometry: { getAttribute(n: string): { array: Float32Array } };
+    };
+    expect([...surface.geometry.getAttribute("position").array.slice(3, 6)]).toEqual([1, 0, 0]);
+    const p = layer.place();
+    expect(p.min).toEqual([500_000, 7_000_000, 0]);
+    expect(p.max).toEqual([500_001, 7_000_001, 1]);
+    layer.dispose();
   });
 });

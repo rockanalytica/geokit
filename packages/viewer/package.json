@@ -1,12 +1,13 @@
 {
   "name": "@geokit/viewer",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./colormap": "./src/colormap.ts",
     "./direction": "./src/direction.ts",
+    "./frame": "./src/frame.ts",
     "./frusta": "./src/layers/frusta.ts",
     "./host": "./src/host.ts",
     "./lasso": "./src/lasso.ts",

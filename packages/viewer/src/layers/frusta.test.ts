@@ -97,7 +97,7 @@ describe("FrustumLayer", () => {
   it("takes one id per frustum, resolves them, and gives them back", () => {
     const pool = new PickIdPool();
     pool.take(2);
-    const layer = new FrustumLayer([straight, sideways], view(), pool);
+    const layer = new FrustumLayer([straight, sideways], view(), { ids: pool, origin: [0, 0, 0] });
     expect(pool.outstanding).toBe(4);
     expect(layer.resolvePick(2)).toBeNull();
     expect(layer.resolvePick(3)).toEqual({ kind: "element", index: 0 });
@@ -129,5 +129,16 @@ describe("FrustumLayer", () => {
   it("refuses a frustum that is malformed", () => {
     expect(() => new FrustumLayer([{ ...straight, rotation: [1, 0, 0] }], view())).toThrow(Problem);
     expect(() => new FrustumLayer([{ ...straight, fovY: 0 }], view())).toThrow(Problem);
+  });
+});
+
+describe("frusta far from World zero", () => {
+  it("draw about the Scene origin, and give a pose in Scene coordinates", () => {
+    const origin: [number, number, number] = [500_000, 7_000_000, 0];
+    const far = { ...sideways, position: [500_010, 7_000_000, 0] as [number, number, number] };
+    const layer = new FrustumLayer([far], view(), { ids: new PickIdPool(), origin });
+    expect(triple(layer.lineVertices, 0)).toEqual([10, 0, 0]);
+    expect(layer.viewFrom(0)?.position).toEqual([10, 0, 0]);
+    layer.dispose();
   });
 });

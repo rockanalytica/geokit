@@ -35,7 +35,7 @@ function source(load: CloudSource["load"], claim = 100): CloudSource {
     const [x, y, z] = [i & 1, (i >> 1) & 1, (i >> 2) & 1];
     nodes.push({ key: `1-${x}-${y}-${z}`, depth: 1, x, y, z, pointCount: claim });
   }
-  return { cube: [0, 0, 0, 100, 100, 100], spacing: 10, nodes, zOrigin: 0, load };
+  return { cube: [0, 0, 0, 100, 100, 100], spacing: 10, nodes, load };
 }
 
 const view: CloudView = {
@@ -136,7 +136,7 @@ describe("a node that fails", () => {
         if (fail) throw new Error("disk");
         return decoded(3);
       }),
-      new PickIdPool(),
+      { ids: new PickIdPool(), origin: [0, 0, 0] },
       () => now,
     );
     const errors: string[] = [];
@@ -174,7 +174,7 @@ describe("a node that fails", () => {
       source(async () => {
         throw new Error("no");
       }),
-      new PickIdPool(),
+      { ids: new PickIdPool(), origin: [0, 0, 0] },
       () => now,
     );
     l.onError = () => {};
@@ -240,7 +240,7 @@ describe("what is resident", () => {
     const pool = new PickIdPool();
     const l = new PointCloudLayer(
       source(() => new Promise<CloudNodePoints>((r) => (release = r))),
-      pool,
+      { ids: pool, origin: [0, 0, 0] },
     );
     l.apply(view, cameraAt(100_000), 500);
     l.dispose();
@@ -294,7 +294,7 @@ describe("picking a point", () => {
     const pool = new PickIdPool();
     const l = new PointCloudLayer(
       source(async () => decoded(5)),
-      pool,
+      { ids: pool, origin: [0, 0, 0] },
     );
     expect(l.needsDetail).toBe(true);
     l.apply(view, cameraAt(100_000), 500);
@@ -317,7 +317,7 @@ describe("picking a point", () => {
   it("swaps every held node to the id materials and back", async () => {
     const l = new PointCloudLayer(
       source(async () => decoded(2)),
-      new PickIdPool(),
+      { ids: new PickIdPool(), origin: [0, 0, 0] },
     );
     l.apply(view, cameraAt(100_000), 500);
     await settle();
@@ -390,5 +390,25 @@ describe("a cloud under a clip", () => {
     expect(asked).toContain("0-0-0-0");
     expect(asked).not.toContain("1-0-0-0");
     expect(asked).toContain("1-1-1-1");
+  });
+});
+
+describe("a cloud far from World zero", () => {
+  it("gives its loader the Scene origin, and reports a picked point in World coordinates", async () => {
+    const origin: [number, number, number] = [500_000, 7_000_000, 0];
+    const given: unknown[] = [];
+    const far: CloudSource = {
+      ...source(async (_key, o) => {
+        given.push(o);
+        return decoded(1);
+      }),
+      cube: [500_000, 7_000_000, 0, 500_100, 7_000_100, 100],
+    };
+    const l = new PointCloudLayer(far, { ids: new PickIdPool(), origin });
+    l.apply(view, cameraAt(100_000), 500);
+    await settle();
+    expect(given).toEqual([origin]);
+    expect(l.resolvePick(1, 0)).toMatchObject({ position: [500_001, 7_000_002, 3] });
+    l.dispose();
   });
 });

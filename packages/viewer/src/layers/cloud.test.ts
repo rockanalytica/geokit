@@ -16,7 +16,6 @@ function source(loaded: string[]): CloudSource {
     cube: [0, 0, 0, 100, 100, 100],
     spacing: 10,
     nodes,
-    zOrigin: 0,
     load: async (key) => {
       loaded.push(key);
       return {

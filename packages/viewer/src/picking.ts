@@ -28,7 +28,7 @@ export type PickPass = "id" | "detail";
 export type PickTarget =
   | { kind: "interval"; table: string; index: number }
   | { kind: "element"; index: number }
-  /** One point of a Point Cloud: its node, its index in that node, and where it is (scene-local). */
+  /** One point of a Point Cloud: its node, its index in that node, and where it is (World coordinates). */
   | { kind: "point"; node: string; index: number; position: Vec3 }
   | { kind: "mesh" };
 

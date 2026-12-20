@@ -13,6 +13,7 @@ Anything two apps need is written here.
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/ui` (`@geokit/ui`)         | `tokens.css`: the design tokens, light and dark, as Tailwind 4 theme variables, with brand slots (`--gk-brand-*`) each app fills; `cn()` for class names.                                                                                                                                                                                                                                                                                                                        |
 | `packages/viewer` (`@geokit/viewer`) | three.js layers, framework-free: a COPC-style Point Cloud under a point budget (pickable to one point), a Mesh with its crossing under a Section, instanced Blocks, the shared value shader (colormap LUTs, filters, class masks, missing values), and the layer host, which owns the pick pass and the Section (planes, bands, clip boxes) for an app's own Viewer. Also colormaps, legends and measurement. The Viewer that draws them stays in each app.                      |
+| `python/geokit-geo` (`geokit_geo`)   | Georeferencing's numerical side (ADR 0001): coordinate reference systems named by text, reprojection that keeps every height to its vertical datum, local East-North-Up frames, a suggested UTM zone, CRS search and `.prj` WKT, on pyproj. An app's engine imports it in its Own Environment.                                                                                                                                                                                   |
 | `crates/geokit-env`                  | The desktop core's Environment manager, with no Tauri dependency: the Environment list with a default, finding what the computer offers, the programs it may start (a Python in an Environment, questions to WSL), installing, verifying, repairing and uninstalling an app's own Environment from its `Recipe` with uv (natively, or in WSL with no root), the processes it starts (each ended with its whole tree), and the **GPU Lease**. Errors are a `Problem` with a code. |
 
 ## Using it
@@ -22,13 +23,13 @@ app's bundler compiles them.
 
 ```jsonc
 // package.json
-"@geokit/ui": "github:rockanalytica/geokit#v0.3.0&path:packages/ui",
-"@geokit/viewer": "github:rockanalytica/geokit#v0.3.0&path:packages/viewer"
+"@geokit/ui": "github:rockanalytica/geokit#v0.4.0&path:packages/ui",
+"@geokit/viewer": "github:rockanalytica/geokit#v0.4.0&path:packages/viewer"
 ```
 
 ```toml
 # Cargo.toml
-geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.3.0" }
+geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.4.0" }
 ```
 
 ### Brand slots
@@ -99,24 +100,48 @@ let gpu = lease.try_hold("predict one");
 ### The layer host
 
 ```ts
-import { clipBox, LayerHost, PointCloudLayer, sectionSpec } from "@geokit/viewer";
+import { chooseOrigin, clipBox, LayerHost, PointCloudLayer, sectionSpec } from "@geokit/viewer";
 
-const host = new LayerHost(renderer, scene); // the app's Viewer keeps camera and loop
-const cloud = host.add(new PointCloudLayer(source, host.ids));
+// the Scene origin, fixed for the host's life: layers take World coordinates
+const host = new LayerHost(renderer, scene, chooseOrigin(source.cube)); // the app's Viewer keeps camera and loop
+const cloud = host.add(new PointCloudLayer(source, host.frame)); // its loader subtracts the origin
+camera.position.set(...host.toScene(eye)); // the camera lives in Scene coordinates
 host.setSection(sectionSpec(geometry, "behind")); // or clipBox(bounds, "inside"), or null
 // each frame, for each Viewport: cloud.apply(view, camera, heightPx, viewportKey)
-const hit = host.pickAt(x, y, camera); // { layer, id, target } or null
+const hit = host.pickAt(x, y, camera); // { layer, id, target } or null, World coordinates
 ```
 
 `pnpm --filter @geokit/viewer playground` serves a page with a synthetic
-Point Cloud, Mesh, Blocks, a Section and a legend: the first place the
-shaders run.
+Point Cloud, Mesh, Blocks, a Section and a legend, far from World zero as
+projected coordinates are: the first place the shaders run.
+
+### Georeferencing in Python
+
+```toml
+# an app engine's pyproject.toml
+geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.4.0", subdirectory = "python/geokit-geo" }
+```
+
+```python
+from geokit_geo import EnuFrame, reproject, suggest_utm
+
+zone = suggest_utm(-43.2, -22.9)                  # "EPSG:31983", SIRGAS 2000 / UTM 23S
+utm = reproject(lon_lat_h, "EPSG:4979", zone)     # (N, 3) float64; heights pass through
+enu = EnuFrame(-43.2, -22.9, 10.0)                # metres east, north, up from a place
+xyz = enu.to_crs(local, zone)
+```
+
+A CRS is text: an authority code, compound when heights have a datum of
+their own (`EPSG:31983+5773`), or WKT2. No height is ever converted from
+one vertical datum to another: that fails with the Problem
+`height.datum_mismatch`, and a transformation whose PROJ grid is missing
+fails with `crs.grid_missing` rather than falling back to a rough one.
 
 ## Checks
 
 ```
 pnpm install
-pnpm check                 # lint, typecheck, tests, domain gate, licence gate
+pnpm check                 # lint, typecheck, tests, ruff, pytest, domain gate, licence gate (needs uv)
 cargo test                 # the Rust crate
 cargo test -- --ignored    # real installs and WSL: see the ignored tests for their variables
 ```

@@ -11,12 +11,13 @@
 // intensity, classification or elevation — the same GPU path as every other
 // value-coloured layer, filter and class mask included.
 //
-// Precision: positions are float32 on the GPU, so they are scene-local — a
-// scene origin near the data — and a point is exact to about 2⁻²³ of its
-// distance from that origin: 1 mm at 10 km, 1 cm at 100 km. Far from the
-// origin the cloud shivers as the camera moves; move the origin, not the
-// points. `zOrigin` is added back in the shader, in float32 too, so an
-// elevation is good to about a millimetre per 10 km of height.
+// Precision: positions are float32 on the GPU, in Scene coordinates (ADR
+// 0002), and a point is exact to about 2⁻²³ of its distance from the Scene
+// origin: 1 mm at 10 km, 1 cm at 100 km. Millions of points cannot cross as
+// double precision, so the loader is handed the origin and subtracts it
+// itself while decoding. The origin's z is added back in the shader, in
+// float32 too, so an elevation is good to about a millimetre per 10 km of
+// height.
 //
 // Picking reaches a single point. The 24-bit ids of a pick pass cannot give
 // each of millions of points one, so a node takes one id and a second pass
@@ -41,19 +42,20 @@ import {
   UnsignedByteType,
   Vector3,
 } from "three";
+import { NO_FRAME, pointToWorld, type SceneFrame } from "../frame";
 import {
   applyClip,
   CLIP_FRAG,
   CLIP_FRAG_PARS,
   CLIP_VERT,
   CLIP_VERT_PARS,
-  NO_PICK_IDS,
   type PickIds,
   type PickPass,
   type PickTarget,
   pickMaterial,
 } from "../picking";
 import { Problem } from "../problem";
+import type { Vec3 } from "../types";
 import {
   applyValue,
   Luts,
@@ -63,9 +65,10 @@ import {
   valueUniforms,
 } from "./value";
 
-/** A node's points, scene-local, as the loader hands them over. */
+/** A node's points as the loader hands them over. */
 export interface CloudNodePoints {
   count: number;
+  /** xyz interleaved, Scene coordinates: World less the origin `load` was given. */
   positions: Float32Array;
   intensity: Float32Array;
   classification: Float32Array;
@@ -74,16 +77,17 @@ export interface CloudNodePoints {
 }
 
 export interface CloudSource {
-  /** The octree's cube, scene-local: min xyz, then max xyz. */
+  /** The octree's cube, World coordinates: min xyz, then max xyz. */
   cube: [number, number, number, number, number, number];
   /** Point spacing at the root; each level halves it. */
   spacing: number;
   /** Every node, by COPC key "D-X-Y-Z". `pointCount` is the source's claim, used to plan a choice. */
   nodes: { key: string; depth: number; x: number; y: number; z: number; pointCount: number }[];
-  /** Read and decode one node's points. */
-  load: (key: string) => Promise<CloudNodePoints>;
-  /** Added to a point's z for its elevation: the scene origin's z. */
-  zOrigin: number;
+  /**
+   * Read and decode one node's points, subtracting `origin` (the Scene
+   * origin, World coordinates) in double precision before rounding to single.
+   */
+  load: (key: string, origin: Vec3) => Promise<CloudNodePoints>;
 }
 
 export type CloudColour = "rgb" | "intensity" | "classification" | "elevation";
@@ -409,17 +413,22 @@ export class PointCloudLayer {
   onError: (key: string, error: Error) => void = (key, error) =>
     console.error(`Point Cloud node ${key}:`, error);
 
+  private readonly pickIds: PickIds;
+  private readonly origin: Vec3;
+
   constructor(
     readonly source: CloudSource,
-    private readonly pickIds: PickIds = NO_PICK_IDS,
+    readonly frame: SceneFrame = NO_FRAME,
     /** The clock the retry wait runs on, ms. */
     private readonly now: () => number = () => Date.now(),
   ) {
+    this.pickIds = frame.ids;
+    this.origin = frame.origin;
     this.object.name = "Point Cloud";
     this.uniforms = {
       ...valueUniforms(this.luts),
       uMode: { value: 0 },
-      uZ0: { value: source.zOrigin },
+      uZ0: { value: frame.origin[2] },
       uSize: { value: 2 },
     };
     this.look = {
@@ -447,10 +456,13 @@ export class PointCloudLayer {
       });
     this.idMaterial = idPass("uId");
     this.detailMaterial = idPass("vIndex");
-    const [x0, y0, z0, x1, y1, z1] = source.cube;
+    // the node boxes the camera chooses by, in Scene coordinates
+    const [ox, oy, oz] = frame.origin;
+    const [cx0, cy0, cz0, x1, y1, z1] = source.cube;
+    const [x0, y0, z0] = [cx0 - ox, cy0 - oy, cz0 - oz];
     for (const n of source.nodes) {
       const s = 2 ** n.depth;
-      const w = [(x1 - x0) / s, (y1 - y0) / s, (z1 - z0) / s] as const;
+      const w = [(x1 - cx0) / s, (y1 - cy0) / s, (z1 - cz0) / s] as const;
       const min = new Vector3(x0 + n.x * w[0], y0 + n.y * w[1], z0 + n.z * w[2]);
       const box = new Box3(min, min.clone().add(new Vector3(w[0], w[1], w[2])));
       this.byKey.set(n.key, {
@@ -637,7 +649,7 @@ export class PointCloudLayer {
     // asked for now, not a tick later; a loader that throws fails like one that rejects
     let asked: Promise<CloudNodePoints>;
     try {
-      asked = this.source.load(n.key);
+      asked = this.source.load(n.key, this.origin);
     } catch (e) {
       asked = Promise.reject(e);
     }
@@ -754,7 +766,10 @@ export class PointCloudLayer {
       kind: "point",
       node: n.key,
       index: Math.floor(detail),
-      position: [n.positions[i] ?? 0, n.positions[i + 1] ?? 0, n.positions[i + 2] ?? 0],
+      position: pointToWorld(
+        [n.positions[i] ?? 0, n.positions[i + 1] ?? 0, n.positions[i + 2] ?? 0],
+        this.origin,
+      ),
     };
   }
 

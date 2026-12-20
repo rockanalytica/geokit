@@ -1,8 +1,8 @@
 // Sections: a plane in any direction, faced from one
 // side. Its direction is the way it is looked at — an azimuth clockwise from
 // north and a plunge below the horizontal, as a camera's — so it has a Front,
-// the side the viewer stands on, and a Behind, the far side. Scene-local
-// coordinates, Z up, Y north.
+// the side the viewer stands on, and a Behind, the far side. World
+// coordinates, Z up, Y north; the layer host gives the GPU Scene coordinates.
 
 import { sectionDirection } from "./direction";
 import type { Bounds, SectionPlane, Vec3 } from "./types";
@@ -16,7 +16,7 @@ export { dot };
 export type SectionKeep = "front" | "behind" | "band";
 
 export interface SectionGeometry {
-  /** A point on the plane, scene-local: where its outline is centred. */
+  /** A point on the plane, World coordinates: where its outline is centred. */
   centre: Vec3;
   /** Degrees clockwise from north of the direction the plane is looked at. */
   azimuth: number;
@@ -68,14 +68,6 @@ export function sectionPlane(g: SectionGeometry): SectionPlane {
 /** How far along its direction a Section sits: the position its slider shows. */
 export const sectionPosition = (g: SectionGeometry) =>
   dot(sectionDirection(g.azimuth, g.plunge), g.centre);
-
-/**
- * What the scene's origin adds to a position along a direction: a
- * Section's centre is scene-local, so its position in the world's
- * coordinates is `sectionPosition` plus this.
- */
-export const originAlong = (azimuth: number, plunge: number, origin: Vec3): number =>
-  dot(sectionDirection(azimuth, plunge), origin);
 
 /**
  * Which way a Section's position is read: along its direction, turned so the

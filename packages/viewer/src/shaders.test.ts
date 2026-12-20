@@ -95,7 +95,7 @@ describe("the layers", () => {
 
   it("build their id material from the factory", () => {
     const mesh = new MeshLayer(
-      { vertices: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0), faces: Uint32Array.of(0, 1, 2) },
+      { vertices: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0), faces: Uint32Array.of(0, 1, 2) },
       { colour: "#fff", opacity: 1, mode: "smooth" },
     );
     mesh.enterPick();
@@ -107,7 +107,7 @@ describe("the layers", () => {
     mesh.exitPick();
     const blocks = new BlockLayer(
       {
-        centres: Float32Array.of(0, 0, 0),
+        centres: Float64Array.of(0, 0, 0),
         sizes: [1, 1, 1],
         values: [1],
         kind: "continuous",

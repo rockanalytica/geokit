@@ -1,5 +1,5 @@
 // Mesh / surface layer: vertex and face arrays straight from the source
-// data, in scene-local coordinates. How it is drawn — colour, opacity,
+// data, its vertices in World coordinates, drawn in Scene coordinates. How it is drawn — colour, opacity,
 // smooth or flat shading, wireframe — is a Viewport's choice applied per
 // frame; the three materials are built once and swapped, so a change never
 // recompiles a shader mid-frame. For picking the whole mesh is one id.
@@ -23,14 +23,8 @@ import {
   type Plane,
   type ShaderMaterial,
 } from "three";
-import {
-  applyClip,
-  NO_PICK_IDS,
-  type Pickable,
-  type PickIds,
-  type PickTarget,
-  pickMaterial,
-} from "../picking";
+import { NO_FRAME, pointToWorld, type SceneFrame, toScene } from "../frame";
+import { applyClip, type Pickable, type PickIds, type PickTarget, pickMaterial } from "../picking";
 import { planeCrossing } from "../section";
 import type { SectionPlane } from "../types";
 
@@ -40,8 +34,8 @@ const OWN_SHARE = 0.55;
 const SHADED_SHARE = 0.8;
 
 export interface MeshSource {
-  /** xyz interleaved, scene-local. */
-  vertices: Float32Array;
+  /** xyz interleaved, World coordinates. */
+  vertices: Float64Array;
   /** index triples. */
   faces: Uint32Array;
   /** A unit normal at each vertex, where they were worked out already; else worked out here. */
@@ -62,7 +56,7 @@ export interface MeshView {
   vertexColours?: Float32Array | null;
 }
 
-/** Where a mesh lies: its surface's centre of mass and its box, in the scene's units. */
+/** Where a mesh lies: its surface's centre of mass and its box, World coordinates. */
 export interface MeshPlace {
   centre: [number, number, number];
   min: [number, number, number];
@@ -82,14 +76,21 @@ export class MeshLayer implements Pickable {
   private drawn: MeshLambertMaterial | MeshBasicMaterial;
   /** The vertex colours the geometry holds now, so they are given again only when others are asked. */
   private coloured: Float32Array | null = null;
+  private readonly pickIds: PickIds;
+  private readonly origin: [number, number, number];
+  /** The vertices in Scene coordinates, as the GPU has them. */
+  private readonly vertices: Float32Array;
 
   constructor(
     private readonly source: MeshSource,
     view: MeshView,
-    private readonly pickIds: PickIds = NO_PICK_IDS,
+    readonly frame: SceneFrame = NO_FRAME,
   ) {
+    this.pickIds = frame.ids;
+    this.origin = frame.origin;
+    this.vertices = toScene(source.vertices, frame.origin);
     const geometry = new BufferGeometry();
-    geometry.setAttribute("position", new Float32BufferAttribute(source.vertices, 3));
+    geometry.setAttribute("position", new Float32BufferAttribute(this.vertices, 3));
     // the indices as they are: a plain array of a large body's is a copy many times its size
     geometry.setIndex(new BufferAttribute(source.faces, 1));
     if (source.normals) geometry.setAttribute("normal", new BufferAttribute(source.normals, 3));
@@ -99,7 +100,7 @@ export class MeshLayer implements Pickable {
       flat: new MeshLambertMaterial({ side: DoubleSide, flatShading: true }),
       wireframe: new MeshBasicMaterial({ wireframe: true }),
     };
-    this.pickId = pickIds.take(1);
+    this.pickId = this.pickIds.take(1);
     const id = this.pickId;
     this.pickMaterial = pickMaterial({ side: DoubleSide });
     const slot = this.pickMaterial.uniforms.uId;
@@ -158,7 +159,7 @@ export class MeshLayer implements Pickable {
    * Where it lies, in the scene's units, for an exploded view: the centre of
    * mass of its surface — each triangle's middle weighed by its area, which
    * tells nested shells apart where the middle of their boxes does not — and
-   * the box it fills. Worked out once.
+   * the box it fills. Worked out once, in Scene coordinates, then given in World.
    */
   place(): MeshPlace {
     if (this.placed) return this.placed;
@@ -167,29 +168,32 @@ export class MeshLayer implements Pickable {
     const b = g.boundingBox;
     const min: [number, number, number] = b ? [b.min.x, b.min.y, b.min.z] : [0, 0, 0];
     const max: [number, number, number] = b ? [b.max.x, b.max.y, b.max.z] : [0, 0, 0];
-    const xyz = g.getAttribute("position")?.array as ArrayLike<number> | undefined;
+    const xyz: ArrayLike<number> = this.vertices;
     const index = g.getIndex()?.array;
-    const corners = index ? index.length : xyz ? xyz.length / 3 : 0;
+    const corners = index ? index.length : xyz.length / 3;
     let [sx, sy, sz, area] = [0, 0, 0, 0];
-    if (xyz)
-      for (let t = 0; t + 2 < corners; t += 3) {
-        const a = (index ? (index[t] ?? 0) : t) * 3;
-        const c = (index ? (index[t + 1] ?? 0) : t + 1) * 3;
-        const d = (index ? (index[t + 2] ?? 0) : t + 2) * 3;
-        const [ax, ay, az] = [xyz[a] ?? 0, xyz[a + 1] ?? 0, xyz[a + 2] ?? 0];
-        const [ux, uy, uz] = [(xyz[c] ?? 0) - ax, (xyz[c + 1] ?? 0) - ay, (xyz[c + 2] ?? 0) - az];
-        const [vx, vy, vz] = [(xyz[d] ?? 0) - ax, (xyz[d + 1] ?? 0) - ay, (xyz[d + 2] ?? 0) - az];
-        const w = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
-        area += w;
-        sx += w * (ax + (ux + vx) / 3);
-        sy += w * (ay + (uy + vy) / 3);
-        sz += w * (az + (uz + vz) / 3);
-      }
+    for (let t = 0; t + 2 < corners; t += 3) {
+      const a = (index ? (index[t] ?? 0) : t) * 3;
+      const c = (index ? (index[t + 1] ?? 0) : t + 1) * 3;
+      const d = (index ? (index[t + 2] ?? 0) : t + 2) * 3;
+      const [ax, ay, az] = [xyz[a] ?? 0, xyz[a + 1] ?? 0, xyz[a + 2] ?? 0];
+      const [ux, uy, uz] = [(xyz[c] ?? 0) - ax, (xyz[c + 1] ?? 0) - ay, (xyz[c + 2] ?? 0) - az];
+      const [vx, vy, vz] = [(xyz[d] ?? 0) - ax, (xyz[d + 1] ?? 0) - ay, (xyz[d + 2] ?? 0) - az];
+      const w = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+      area += w;
+      sx += w * (ax + (ux + vx) / 3);
+      sy += w * (ay + (uy + vy) / 3);
+      sz += w * (az + (uz + vz) / 3);
+    }
     const centre: [number, number, number] =
       area > 0
         ? [sx / area, sy / area, sz / area]
         : [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
-    this.placed = { centre, min, max };
+    this.placed = {
+      centre: pointToWorld(centre, this.origin),
+      min: pointToWorld(min, this.origin),
+      max: pointToWorld(max, this.origin),
+    };
     return this.placed;
   }
 
@@ -205,7 +209,7 @@ export class MeshLayer implements Pickable {
     const key = `${plane.normal.join(",")}|${plane.distance}`;
     if (key === this.crossed) return;
     this.crossed = key;
-    const segments = planeCrossing(this.source.vertices, this.source.faces, plane);
+    const segments = planeCrossing(this.vertices, this.source.faces, plane);
     this.crossing.geometry.dispose();
     this.crossing.geometry = new BufferGeometry();
     this.crossing.geometry.setAttribute("position", new Float32BufferAttribute(segments, 3));

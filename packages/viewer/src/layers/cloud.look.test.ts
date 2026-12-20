@@ -10,7 +10,6 @@ const source: CloudSource = {
   cube: [0, 0, 0, 10, 10, 10],
   spacing: 1,
   nodes: [{ key: "0-0-0-0", depth: 0, x: 0, y: 0, z: 0, pointCount: 4 }],
-  zOrigin: 0,
   load: async () => ({
     count: 4,
     positions: new Float32Array(12),

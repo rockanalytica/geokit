@@ -3,7 +3,6 @@ import { directionAngles, sectionDirection } from "./direction";
 import {
   atPosition,
   niceStep,
-  originAlong,
   planeCrossing,
   positionRange,
   readingSign,
@@ -91,14 +90,11 @@ describe("moving a Section", () => {
     close(atPosition(g, 45).centre, [45, 20, 30]);
   });
 
-  it("reads its position in the world's coordinates with the origin added along its direction", () => {
-    const g = { ...north, azimuth: 90, centre: [10, 20, 30] as Vec3 };
-    const origin: Vec3 = [500000, 7000000, 300];
-    // looking east: the world's easting
-    expect(sectionPosition(g) + originAlong(g.azimuth, g.plunge, origin)).toBeCloseTo(500010, 6);
-    // set at a world position, the centre stays scene-local
-    const shift = originAlong(g.azimuth, g.plunge, origin);
-    close(atPosition(g, 500045 - shift).centre, [45, 20, 30]);
+  it("reads its position in World coordinates, far from World zero", () => {
+    const g = { ...north, azimuth: 90, centre: [500010, 7000020, 330] as Vec3 };
+    // looking east: the easting
+    expect(sectionPosition(g)).toBeCloseTo(500010, 6);
+    close(atPosition(g, 500045).centre, [500045, 7000020, 330]);
   });
 
   it("reads up the axis it lies closest to: eastings, northings, elevations", () => {
