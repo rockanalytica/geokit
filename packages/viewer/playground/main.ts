@@ -18,6 +18,8 @@ import {
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import "../../ui/src/tokens.css";
+// what geokit_geo.crs_definition gives for the scene's CRS, SIRGAS 2000 / UTM zone 23S
+import utm23s from "../../../fixtures/crs/utm-23s-sirgas.json";
 import {
   atPosition,
   BLUE_ORANGE,
@@ -39,6 +41,7 @@ import {
   LassoPath,
   LayerHost,
   legendModel,
+  lonLat,
   MeasureLine,
   MeshLayer,
   measure,
@@ -480,6 +483,7 @@ function where(hit: PickHit | null): Vec3 | null {
   if (!hit) return null;
   if (hit.target.kind === "point") return hit.target.position;
   if (hit.target.kind === "image") return hit.target.position;
+  if (hit.target.kind === "mesh") return hit.target.position;
   if (hit.target.kind === "element" && hit.layer === blockLayer)
     return blockLayer.block(hit.target.index)?.centre ?? null;
   return null;
@@ -531,6 +535,18 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   if (!e.altKey || e.button !== 0) return;
   controls.enabled = false;
   drawing = [[e.offsetX, e.offsetY]];
+});
+// longitude and latitude under the cursor, a pick at most every 80 ms
+const readout = lonLat(utm23s.definition);
+let readoutDue = 0;
+renderer.domElement.addEventListener("pointermove", (e) => {
+  if (drawing || e.buttons !== 0 || e.timeStamp < readoutDue) return;
+  readoutDue = e.timeStamp + 80;
+  const p = where(host.pickAt(e.offsetX, e.offsetY, camera));
+  const ll = p && readout.toLonLat(p);
+  $("lonlat").textContent = ll
+    ? `lat ${ll[1].toFixed(6)}°  lon ${ll[0].toFixed(6)}°  ${readout.datum}`
+    : "—";
 });
 renderer.domElement.addEventListener("pointermove", (e) => {
   if (!drawing) return;
@@ -589,9 +605,13 @@ async function selftest() {
   const kinds = new Map<string, number>();
   /** The layers the last sweep hit, by name. */
   const layers = new Set<string>();
+  /** Mesh hits, and how many of them gave a World position and a longitude and latitude. */
+  const meshHits = { all: 0, placed: 0 };
   const sweep = () => {
     kinds.clear();
     layers.clear();
+    meshHits.all = 0;
+    meshHits.placed = 0;
     const w = renderer.domElement.clientWidth;
     const h = renderer.domElement.clientHeight;
     for (let y = 4; y < h; y += Math.max(4, Math.floor(h / 40))) {
@@ -600,12 +620,18 @@ async function selftest() {
         const k = hit ? hit.target.kind : "none";
         kinds.set(k, (kinds.get(k) ?? 0) + 1);
         if (hit) layers.add(hit.layer.object.name);
+        if (hit?.target.kind === "mesh") {
+          meshHits.all += 1;
+          const p = hit.target.position;
+          if (p && readout.toLonLat(p)) meshHits.placed += 1;
+        }
       }
     }
     return Object.fromEntries(kinds);
   };
   const open = sweep();
   const openLayers = [...layers];
+  const openMesh = { ...meshHits };
   // keep only what lies behind a plane through the middle, and sweep again
   $<HTMLSelectElement>("keep").value = "box-in";
   refresh();
@@ -641,6 +667,11 @@ async function selftest() {
   for (const name of named.flatMap((l) => (l ? [l.object.name] : [])))
     if (!openLayers.includes(name)) failures.push(`the open sweep hit no ${name}`);
   if (cloud.resident === 0) failures.push("no Point Cloud node is resident");
+  // the ray may graze an edge the id pass saw, but most Mesh hits must have a place
+  if (openMesh.placed < openMesh.all * 0.9)
+    failures.push(
+      `only ${openMesh.placed} of ${openMesh.all} Mesh hits gave a longitude and latitude`,
+    );
   if (marked === 0) failures.push("the lasso marked no point");
   if (cameras === 0) failures.push("the second look hit nothing");
   if (programs === 0) failures.push("no program linked");

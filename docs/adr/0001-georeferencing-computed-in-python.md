@@ -20,3 +20,14 @@ far less, and a port would mean writing the same numerics a second time.
 An app needs a Python Environment to fit a Registration or to reproject.
 A Registration crosses between the two languages as one JSON shape,
 validated on both sides against shared fixtures.
+
+## Amended 2026-12-21: longitude and latitude on the page
+
+The longitude and latitude under the cursor must answer as the pointer
+moves, faster than a round trip to an Environment. So the page may apply a
+reprojection that proj4js can do from a definition Python resolved, for
+display only: `geokit_geo.crs_definition` gives a CRS and its own
+geographic CRS as PROJJSON, once per project, and the viewer's `lonLat`
+converts with proj4js. Nothing the page converts is stored, and Python
+still decides what a CRS is. Streaming basemap tiles, the other case that
+needed reprojection on the page, were dropped.

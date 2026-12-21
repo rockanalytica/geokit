@@ -43,7 +43,8 @@
         right: 8px;
         bottom: 8px;
       }
-      #status {
+      #status,
+      #lonlat {
         margin: 0;
         white-space: pre-wrap;
         color: var(--gk-fg-muted, #9aa0b6);
@@ -82,6 +83,7 @@
         </select>
       </span>
       <pre id="status">starting</pre>
+      <pre id="lonlat" aria-live="off" title="Longitude and latitude under the cursor">—</pre>
     </div>
     <div id="legend"></div>
     <pre id="result"></pre>
