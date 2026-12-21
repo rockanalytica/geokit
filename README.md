@@ -119,6 +119,10 @@ projected coordinates are: the first place the shaders run.
 
 ### Georeferencing in Python
 
+Each release on GitHub has the `geokit_geo` wheel attached
+(`geokit_geo-0.5.0-py3-none-any.whl`): an Own Environment's Recipe installs
+that file. For development, a git dependency on the tag works too:
+
 ```toml
 # an app engine's pyproject.toml
 geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.5.0", subdirectory = "python/geokit-geo" }
