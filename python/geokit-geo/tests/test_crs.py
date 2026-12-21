@@ -66,11 +66,22 @@ def test_reprojects_there_and_back_to_the_millimetre():
     np.testing.assert_allclose(back, pts, atol=1e-3)
 
 
-def test_converts_no_heights_between_two_datums():
+def test_converts_no_heights_between_datums_proj_cannot_link():
+    # Baltic 1977 height has no transformation in PROJ's database but a
+    # ballpark one, which keeps the height as it is: refused
+    with pytest.raises(Problem) as e:
+        reproject(np.zeros((1, 3)), "EPSG:4979", "EPSG:4326+5705")
+    assert e.value.code == "height.datum_mismatch"
+    assert e.value.params == {"source": ELLIPSOIDAL, "target": "Baltic 1977"}
+
+
+def test_a_geoid_model_not_installed_is_named():
+    # PROJ converts ellipsoidal to EGM96 heights with a grid that is not here
     with pytest.raises(Problem) as e:
         reproject(np.zeros((1, 3)), "EPSG:4979", f"{UTM_23S}+5773")
-    assert e.value.code == "height.datum_mismatch"
-    assert e.value.params == {"source": ELLIPSOIDAL, "target": "EGM96 geoid"}
+    assert e.value.code == "crs.grid_missing"
+    assert e.value.params["grids"] == "us_nga_egm96_15.tif"
+    assert e.value.params["fetchable"] == 1
 
 
 def test_a_heightless_side_keeps_heights_as_they_are():

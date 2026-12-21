@@ -9,11 +9,14 @@ Coordinates are (N, 3) float64 arrays in the CRS's x-y order whatever its
 axis order says: easting and northing, or longitude and latitude in degrees,
 then the height in metres.
 
-Heights are measured from a vertical datum, and this module never converts
-from one to another. A height is **ellipsoidal** in a three-dimensional
-geographic or geocentric CRS, from a named vertical datum in a compound one,
-and unspecified in a two-dimensional one. Between two CRSs whose datums are
-known and differ, a reprojection fails with ``height.datum_mismatch``. Where
+Heights are measured from a vertical datum. A height is **ellipsoidal** in
+a three-dimensional geographic or geocentric CRS, from a named vertical
+datum in a compound one, and unspecified in a two-dimensional one. Between
+two CRSs whose datums are known and differ, PROJ converts the heights
+through a geoid model when its best transformation can run; with the grid
+not installed this fails with ``crs.grid_missing`` naming it (see
+``grids``), and where PROJ knows no way but its ballpark, which keeps the
+height as it is, with ``height.datum_mismatch``. Where
 either side leaves heights unspecified, only the horizontal coordinates are
 reprojected and every height passes through unchanged; going into a
 geocentric CRS, such heights are taken as ellipsoidal. A transformation that
@@ -36,6 +39,7 @@ from pyproj.database import query_crs_info, query_utm_crs_info
 from pyproj.enums import TransformDirection, WktVersion
 from pyproj.exceptions import CRSError
 
+from geokit_geo.grids import SERVER, missing_grids
 from geokit_geo.problem import Problem
 
 #: Heights from the ellipsoid, in a 3D geographic or geocentric CRS.
@@ -215,13 +219,25 @@ def _checked(src: pyproj.CRS, dst: pyproj.CRS, src_text: str, dst_text: str) -> 
         warnings.simplefilter("ignore")  # pyproj warns about the grids it lacks
         group = pyproj.transformer.TransformerGroup(src, dst, always_xy=True)
     if not group.best_available:
-        raise Problem(
-            "crs.grid_missing",
-            f"a PROJ grid that {src_text} to {dst_text} needs is not installed",
-            source=src_text,
-            target=dst_text,
-        )
+        raise _grid_missing(missing_grids(src, dst) or [], src_text, dst_text)
     return group.transformers[0]
+
+
+def _grid_missing(grids: list, src_text: str, dst_text: str) -> Problem:
+    """Which grids are missing, and whether PROJ's grid server has them all,
+    so the app can offer to fetch them (``grids_needed`` gives their sizes
+    and credits) and try again."""
+    names = [g.short_name for g in grids]
+    fetchable = bool(grids) and all(g.direct_download and g.url.startswith(SERVER) for g in grids)
+    return Problem(
+        "crs.grid_missing",
+        f"{', '.join(names) or 'a PROJ grid'}, needed from {src_text} to {dst_text}, "
+        "is not installed",
+        source=src_text,
+        target=dst_text,
+        grids=",".join(names),
+        fetchable=int(fetchable),
+    )
 
 
 def reproject(xyz: np.ndarray, source: str, target: str) -> np.ndarray:
@@ -234,12 +250,18 @@ def reproject(xyz: np.ndarray, source: str, target: str) -> np.ndarray:
     src, dst = crs_of(source), crs_of(target)
     above, below = _vertical(src), _vertical(dst)
     if above is not None and below is not None and above != below:
-        raise Problem(
-            "height.datum_mismatch",
-            f"heights from {above} cannot be given from {below}: the kit converts no heights",
-            source=above,
-            target=below,
-        )
+        # PROJ converts, through a geoid model; the kit only makes sure the
+        # grid is here and refuses PROJ's ballpark, which keeps the heights
+        missing = missing_grids(src, dst)
+        if missing is None:
+            raise Problem(
+                "height.datum_mismatch",
+                f"PROJ knows no way to give heights from {above} from {below}",
+                source=above,
+                target=below,
+            )
+        if missing:
+            raise _grid_missing(missing, source, target)
     if above is not None and below is not None:
         return _moved(pts, src, dst, source, target)
     # Geocentric X, Y and Z only convert together: go by longitude, latitude

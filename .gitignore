@@ -8,6 +8,8 @@ target/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+# grids the tests fetch from PROJ's grid server, kept between runs
+.grids/
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
