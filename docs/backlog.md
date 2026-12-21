@@ -15,7 +15,7 @@ certifi and colorama are pinned by exact version in
 by design, and needs the maintainer's yes again. Note that certifi is
 updated every few months.
 
-## Adopting 0.4.0 and 0.5.0 in the apps
+## Adopting 0.4.0 to 0.6.0 in the apps
 
 ### Both apps must move to World coordinates
 
@@ -40,36 +40,15 @@ earlier transform applies it to that Frame's points first; and a Frame the
 fit cannot place comes back with its Problem instead of keeping its old
 transform, which the app then keeps itself.
 
+### The first app's georeferenced images
+
+Its to-do list has "georeference an image and drape it onto a Surface":
+0.6.0's `ImageLayer` draws it, flat, standing or draped, and `fit` places a
+scan from Control points; the screen that pairs pixels with World
+positions is the app's own (the other app's photo pane is a start). Its own
+GeoTIFF grid reader stays, for grids of values.
+
 ## Georeferencing, still to come
-
-### Image georeferencing (v0.6.0)
-
-Designed on 2026-12-21; terms are in GLOSSARY.md (Image, Image layer,
-placements, Trace) and the pixel Frame in ADR 0003. To build, on
-`feat/georef-images`:
-
-- **`@geokit/viewer/image`**: GeoScape's GeoTIFF reader (`geotiff`, MIT),
-  world files (`.tfw`, `.jgw`, `.pgw`, `.wld`) and `.prj`, as pure functions
-  of the bytes. A file's transform becomes an `affine2d` Registration with
-  no Control points. Only 8-bit grey, RGB, RGBA and palette Images; 16-bit,
-  float or many bands fail with a Problem (a grid of values, not an Image).
-  Decoded off the UI thread.
-- **Image layer**: flat (level, at an elevation the app gives), standing
-  (along a Trace, a polyline in World coordinates; drawn on both sides,
-  mirrored from behind) and draped (from above onto a Mesh's source, pixel
-  from the inverse Registration per vertex). Tiles of at most 4096 pixels
-  with mipmaps; above 256 million pixels, read at reduced resolution and
-  say so. Alpha and nodata transparent, an opacity, Section clipping, picks
-  giving the Image index and the pixel (and the World position if draped).
-- **Python**: `reproject_registration(registration, crs)` fits an
-  `affine2d` through an 11 by 11 grid of reprojected points, failing above
-  half a pixel of RMS. A standing Image's Registration has no CRS.
-- **Checks**: tiny generated fixtures in `fixtures/image/` read by both
-  languages; the playground shows each placement; the GL self-test fails if
-  the sweep misses the Image layer.
-
-The editing screen (pairing pixels with World positions) stays in the apps.
-Photos projected from a camera pose are out of scope.
 
 ### A map under the scene
 
