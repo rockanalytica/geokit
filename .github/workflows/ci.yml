@@ -87,3 +87,20 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - if: needs.changes.outputs.code == 'true'
         run: cargo test
+
+  # The check job runs pytest on Linux; pyproj's wheels differ by platform
+  # (PROJ's database and data folder), and the apps run geokit_geo on
+  # Windows too.
+  python:
+    needs: changes
+    strategy:
+      matrix:
+        os: [windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.code == 'true'
+      - uses: astral-sh/setup-uv@v6
+        if: needs.changes.outputs.code == 'true'
+      - if: needs.changes.outputs.code == 'true'
+        run: uv run --project python/geokit-geo --frozen pytest python/geokit-geo

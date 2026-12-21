@@ -55,6 +55,10 @@ export function measure(points: readonly Vec3[]): Measurement {
  * The vertex nearest to `p` among xyz triples interleaved in `vertices`,
  * within `maxDistance` if one is given; null if none is. A straight scan:
  * for a mesh of millions, snap on a decimated copy or a pick's own node.
+ *
+ * `vertices` and `p` must be in the same space: normally World coordinates,
+ * the app's own vertices and a pick's position. Not a layer's GPU buffers,
+ * which are Scene coordinates.
  */
 export function nearestVertex(
   vertices: ArrayLike<number>,

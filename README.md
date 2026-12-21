@@ -6,8 +6,10 @@ RockAnalytica's apps share. Apache-2.0, © RockAnalytica. Its words are in
 [CHANGELOG.md](CHANGELOG.md).
 
 The kit names no domain from any app that uses it: no app's words, no app's
-brand. Code flows into an app from here, never back from an app's own code.
-Anything two apps need is written here.
+brand. Anything two apps need is written here, or brought here from an
+app's own code by RockAnalytica, its copyright holder, under the kit's
+licence; each file brought in is listed in
+[docs/provenance.md](docs/provenance.md).
 
 | Part                                 | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -116,6 +118,10 @@ Point Cloud, Mesh, Blocks, a Section and a legend, far from World zero as
 projected coordinates are: the first place the shaders run.
 
 ### Georeferencing in Python
+
+Each release on GitHub has the `geokit_geo` wheel attached
+(`geokit_geo-0.5.0-py3-none-any.whl`): an Own Environment's Recipe installs
+that file. For development, a git dependency on the tag works too:
 
 ```toml
 # an app engine's pyproject.toml

@@ -6,53 +6,7 @@ is wrong or missing, why it matters and where. Take an entry off when it is
 done; the decisions behind the georeferencing entries are in GLOSSARY.md
 (Place) and `docs/adr/`.
 
-## Bugs and weak checks
-
-### The playground self-test passes with nothing drawn
-
-`?selftest` reports `ok: true` whenever no error was logged
-(`packages/viewer/playground/main.ts:456`). In a hidden browser tab the
-render loop is paused: nothing loads, every pick finds nothing, and it still
-says `ok`. It should fail when a sweep finds no point, block, mesh or camera,
-or when no node is resident.
-
-### `insideLasso` and `nearestVertex` do not say what space they work in
-
-Both are pure and work in whatever space they are given, but since 0.4.0
-the kit has two. `insideLasso` must get positions and the view-projection
-matrix in the same space: a Point Cloud node's positions are Scene
-coordinates, as the camera is (`packages/viewer/src/lasso.ts`).
-`nearestVertex` gets the app's own vertices and point, normally World
-coordinates (`packages/viewer/src/measure.ts:54`). Their doc comments should
-say so.
-
 ## The kit's own housekeeping
-
-### The README still says code never flows back from an app
-
-`README.md:9` says code never comes back from an app's own code. The rule
-in CLAUDE.md now allows it when RockAnalytica, the copyright holder, brings
-it in and it is listed in `docs/provenance.md`. Reword the README to match.
-
-### `main` is not protected
-
-The repo is public, so GitHub can require CI to pass before a merge into
-`main`. It changes the repository's settings, so it waits for the
-maintainer's yes. Require the `check` and `rust` jobs; no approvals (one
-person works on it).
-
-### Python is tested in CI on Linux only
-
-The `check` job runs ruff and pytest on Ubuntu. The apps run `geokit_geo`
-on Windows too, and pyproj's wheels differ by platform (PROJ's database
-and its data folder). Running pytest on Windows as well would cost one job.
-
-### How an app gets `geokit_geo` as a wheel
-
-The README shows a git dependency on a tag. An Own Environment's Recipe
-installs the app's wheels, so a release should build the wheel
-(`uv build python/geokit-geo`) and attach it to the GitHub release, or the
-apps build it themselves. Decide which before the first app adopts it.
 
 ### The licence pins expire with each upgrade
 

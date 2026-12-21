@@ -1,0 +1,45 @@
+name: Release
+
+# A version tag on main (v0.5.0) becomes a GitHub release with the
+# geokit_geo wheel and sdist attached, for the apps' Own Environment
+# Recipes to install. Run it by hand to attach them to a tag made before
+# this workflow existed.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The tag to release, such as v0.5.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: astral-sh/setup-uv@v6
+      # The tag and the package must name one version
+      - run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' python/geokit-geo/pyproject.toml)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::$TAG does not match geokit-geo $version"; exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: uv build python/geokit-geo --out-dir dist
+      # The notes are the version's CHANGELOG section
+      - run: |
+          awk -v v="$VERSION" '$0 ~ "^## " v " " {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag --title "geokit $VERSION" --notes-file notes.md
+          fi

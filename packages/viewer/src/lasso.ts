@@ -57,6 +57,11 @@ export function insidePolygon(polygon: readonly Vec2[], x: number, y: number): b
  * The index of every point, of the xyz triples in `positions`, whose screen
  * position lies inside `polygon` on a view `width` × `height` px: hidden or
  * not, but never behind the camera. In ascending order.
+ *
+ * `positions` and `viewProjection` must be in the same space. A Point Cloud
+ * node's positions are Scene coordinates, and so is the camera: pass them
+ * with `camera.projectionMatrix × camera.matrixWorldInverse` as they are.
+ * World coordinates need a view-projection that includes the Scene origin.
  */
 export function insideLasso(
   positions: ArrayLike<number>,
