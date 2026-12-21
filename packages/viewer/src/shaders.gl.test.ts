@@ -22,6 +22,7 @@ const browser = process.env.GEOKIT_BROWSER;
 
 interface Selftest {
   ok: boolean;
+  failures: string[];
   errors: string[];
   programs: number;
   open: Record<string, number>;
@@ -66,6 +67,7 @@ describe.skipIf(!browser)("the shaders in a browser", () => {
       expect(text, "the page wrote no result").toBeTruthy();
       const r = JSON.parse((text ?? "").replaceAll("&quot;", '"')) as Selftest;
       expect(r.errors).toEqual([]);
+      expect(r.failures).toEqual([]);
       expect(r.ok).toBe(true);
       expect(r.glError).toBe(0);
       expect(r.programs).toBeGreaterThan(5);

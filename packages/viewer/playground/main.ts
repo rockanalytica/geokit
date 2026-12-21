@@ -433,14 +433,20 @@ $("status").textContent = "ready";
  * What a headless browser can check of the shaders: the programs linked with
  * no error logged, and a grid of picks found a block, a point and the mesh,
  * each as the layer that drew it, and nothing under a section that clips it.
+ * `ok` is false when anything was logged, or when the page drew nothing it
+ * should have (`failures` says what): a paused render loop, in a hidden tab
+ * say, leaves every sweep empty, and that must not pass.
  */
 async function selftest() {
   await new Promise((r) => setTimeout(r, 1500));
   needsDraw = true;
   await new Promise((r) => setTimeout(r, 300));
   const kinds = new Map<string, number>();
+  /** The layers the last sweep hit, by name. */
+  const layers = new Set<string>();
   const sweep = () => {
     kinds.clear();
+    layers.clear();
     const w = renderer.domElement.clientWidth;
     const h = renderer.domElement.clientHeight;
     for (let y = 4; y < h; y += Math.max(4, Math.floor(h / 40))) {
@@ -448,11 +454,13 @@ async function selftest() {
         const hit = host.pickAt(x, y, camera);
         const k = hit ? hit.target.kind : "none";
         kinds.set(k, (kinds.get(k) ?? 0) + 1);
+        if (hit) layers.add(hit.layer.object.name);
       }
     }
     return Object.fromEntries(kinds);
   };
   const open = sweep();
+  const openLayers = [...layers];
   // keep only what lies behind a plane through the middle, and sweep again
   $<HTMLSelectElement>("keep").value = "box-in";
   refresh();
@@ -481,8 +489,18 @@ async function selftest() {
   const cameras = sweep().element ?? 0;
   const gl = renderer.getContext();
   const programs = renderer.info.programs?.length ?? 0;
+  const glError = gl.getError();
+  const failures: string[] = [];
+  for (const name of [cloud, mesh, blockLayer, frusta].map((l) => l.object.name))
+    if (!openLayers.includes(name)) failures.push(`the open sweep hit no ${name}`);
+  if (cloud.resident === 0) failures.push("no Point Cloud node is resident");
+  if (marked === 0) failures.push("the lasso marked no point");
+  if (cameras === 0) failures.push("the second look hit nothing");
+  if (programs === 0) failures.push("no program linked");
+  if (glError !== 0) failures.push(`GL error ${glError}`);
   $("result").textContent = JSON.stringify({
-    ok: errors.length === 0,
+    ok: errors.length === 0 && failures.length === 0,
+    failures,
     errors,
     programs,
     open,
@@ -491,7 +509,7 @@ async function selftest() {
     resident: cloud.resident,
     marked,
     cameras,
-    glError: gl.getError(),
+    glError,
   });
   document.body.dataset.done = "1";
 }
