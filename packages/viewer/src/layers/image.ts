@@ -56,7 +56,7 @@ import {
 import { Problem } from "../problem";
 import type { Registration } from "../registration";
 import type { Vec3 } from "../types";
-import type { MeshSource } from "./mesh";
+import { type Drawn, hitMesh, type MeshSource } from "./mesh";
 
 /** The largest side of one tile's texture, pixels: what WebGL2 promises everywhere. */
 export const TILE = 4096;
@@ -257,9 +257,6 @@ export interface ImageHit {
   distance: number;
 }
 
-/** Whether a place, World coordinates, is drawn; true when nothing is said. */
-export type Drawn = (position: Vec3) => boolean;
-
 /** The ray's nearest crossing of a flat or standing Image, inside it and `drawn`, or null. */
 export function hitSheet(
   ray: PickRay,
@@ -295,53 +292,6 @@ export function hitSheet(
     if (inside(pixel) && drawn(p)) best = { pixel, position: p, distance: t };
   }
   return best;
-}
-
-/** The ray's nearest crossing of a Mesh's triangles that is `drawn` (Möller–Trumbore, double precision), or null. */
-export function hitMesh(
-  ray: PickRay,
-  mesh: MeshSource,
-  drawn: Drawn = () => true,
-): { position: Vec3; distance: number } | null {
-  const { origin: o, direction: d } = ray;
-  const v = mesh.vertices;
-  const f = mesh.faces;
-  let best = Number.POSITIVE_INFINITY;
-  for (let i = 0; i + 2 < f.length; i += 3) {
-    const a = (f[i] ?? 0) * 3;
-    const b = (f[i + 1] ?? 0) * 3;
-    const c = (f[i + 2] ?? 0) * 3;
-    const ax = v[a] ?? 0;
-    const ay = v[a + 1] ?? 0;
-    const az = v[a + 2] ?? 0;
-    const e1x = (v[b] ?? 0) - ax;
-    const e1y = (v[b + 1] ?? 0) - ay;
-    const e1z = (v[b + 2] ?? 0) - az;
-    const e2x = (v[c] ?? 0) - ax;
-    const e2y = (v[c + 1] ?? 0) - ay;
-    const e2z = (v[c + 2] ?? 0) - az;
-    const px = d[1] * e2z - d[2] * e2y;
-    const py = d[2] * e2x - d[0] * e2z;
-    const pz = d[0] * e2y - d[1] * e2x;
-    const det = e1x * px + e1y * py + e1z * pz;
-    if (det === 0) continue;
-    const inv = 1 / det;
-    const tx = o[0] - ax;
-    const ty = o[1] - ay;
-    const tz = o[2] - az;
-    const s = (tx * px + ty * py + tz * pz) * inv;
-    if (s < 0 || s > 1) continue;
-    const qx = ty * e1z - tz * e1y;
-    const qy = tz * e1x - tx * e1z;
-    const qz = tx * e1y - ty * e1x;
-    const w = (d[0] * qx + d[1] * qy + d[2] * qz) * inv;
-    if (w < 0 || s + w > 1) continue;
-    const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
-    if (t > 0 && t < best && drawn([o[0] + t * d[0], o[1] + t * d[1], o[2] + t * d[2]])) best = t;
-  }
-  return Number.isFinite(best)
-    ? { position: [o[0] + best * d[0], o[1] + best * d[1], o[2] + best * d[2]], distance: best }
-    : null;
 }
 
 const VERT = /* glsl */ `

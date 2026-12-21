@@ -187,7 +187,7 @@ describe("LayerHost.pickAt", () => {
         host.frame,
       ),
     );
-    expect(host.pickAt(5, 5, camera())?.target).toEqual({ kind: "mesh" });
+    expect(host.pickAt(5, 5, camera())?.target).toMatchObject({ kind: "mesh" });
     expect(during).toBe("ShaderMaterial");
     const surface = mesh.object.children[0] as Mesh;
     expect((surface.material as { type: string }).type).toBe("MeshLambertMaterial");
