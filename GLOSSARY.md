@@ -124,6 +124,12 @@ A point placed in two or more Frames and not known in World coordinates,
 which ties those Frames together.
 _Avoid_: tie point, shared point
 
+**Image**:
+A picture shown as colours. Its own Frame is in pixels: x along the
+columns and y up the rows, (column, −row), from the top-left corner of the
+top-left pixel, so a pixel's centre is half a pixel in from its corner.
+_Avoid_: raster (also a grid of values), picture, bitmap, overlay
+
 **World coordinates**:
 Where something is in its coordinate reference system, as the data gives
 it, in full double precision.
@@ -194,6 +200,19 @@ _Avoid_: scan, LAS, cloud (alone)
 A triangulated surface, drawn whole or, under a Section, as its
 **crossing**: the line where the Section's plane cuts it.
 _Avoid_: wireframe, TIN
+
+**Image layer**:
+Draws an Image where its Registration puts it, in one of three
+**placements**: **flat**, on a level plane at a given elevation;
+**standing**, upright along a Trace, its Registration giving distance along
+the Trace and elevation; or **draped**, laid from above onto a Mesh.
+_Avoid_: overlay, texture (how it is drawn)
+
+**Trace**:
+A line on the map, through points in World coordinates, with distance
+measured along it in plan from its first point. A standing Image stands
+along one.
+_Avoid_: section line, profile (a Section is a clipping), polyline
 
 **Block**:
 A box at a centre, of a size, coloured by its value; a **Block layer** draws
