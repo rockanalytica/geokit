@@ -58,6 +58,12 @@ jobs:
           cache: pnpm
       - uses: astral-sh/setup-uv@v6
         if: needs.changes.outputs.code == 'true'
+      # EGM96 (2.7 MB), fetched by the grid tests from PROJ's server once
+      - uses: actions/cache@v4
+        if: needs.changes.outputs.code == 'true'
+        with:
+          path: python/geokit-geo/.grids
+          key: proj-grids-us_nga_egm96_15
       - if: needs.changes.outputs.code == 'true'
         run: pnpm install --frozen-lockfile
       - if: needs.changes.outputs.code == 'true'
@@ -102,5 +108,11 @@ jobs:
         if: needs.changes.outputs.code == 'true'
       - uses: astral-sh/setup-uv@v6
         if: needs.changes.outputs.code == 'true'
+      # EGM96 (2.7 MB), fetched by the grid tests from PROJ's server once
+      - uses: actions/cache@v4
+        if: needs.changes.outputs.code == 'true'
+        with:
+          path: python/geokit-geo/.grids
+          key: proj-grids-us_nga_egm96_15
       - if: needs.changes.outputs.code == 'true'
         run: uv run --project python/geokit-geo --frozen pytest python/geokit-geo
