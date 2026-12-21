@@ -25,13 +25,13 @@ app's bundler compiles them.
 
 ```jsonc
 // package.json
-"@geokit/ui": "github:rockanalytica/geokit#v0.6.0&path:packages/ui",
-"@geokit/viewer": "github:rockanalytica/geokit#v0.6.0&path:packages/viewer"
+"@geokit/ui": "github:rockanalytica/geokit#v0.7.0&path:packages/ui",
+"@geokit/viewer": "github:rockanalytica/geokit#v0.7.0&path:packages/viewer"
 ```
 
 ```toml
 # Cargo.toml
-geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.6.0" }
+geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.7.0" }
 ```
 
 ### Brand slots
@@ -140,24 +140,50 @@ with `image.not_colours`. Above 256 million pixels an Image is read
 reduced, its Frame still the file's. An Image in another CRS than the
 scene's is placed from Python with `reproject_registration`, below.
 
+A satellite picture under the scene is an Image too: export a GeoTIFF of
+the area in the project's CRS, for example a Sentinel-2 composite from the
+Copernicus Data Space, and draw it flat or draped on the terrain. The kit
+streams no basemap tiles. Check the terms of the service an Image comes
+from: some, Earth Engine among them, set their own for commercial use.
+
+### Longitude and latitude
+
+```ts
+import { lonLat } from "@geokit/viewer";
+
+const readout = lonLat(definition); // from geokit_geo.crs_definition(crs), once per project
+// a pick on a point, an Image or a Mesh carries a World position (or null)
+const position = hit && "position" in hit.target ? hit.target.position : null;
+const ll = position && readout.toLonLat(position); // [longitude, latitude] or null
+// on the CRS's own datum: show readout.datum beside it ("SIRGAS 2000")
+```
+
+For display only (ADR 0001, as amended): proj4js converts on the page from
+the definition Python resolved. A CRS proj4js would show wrong (axes that
+are not east and north, a prime meridian other than Greenwich) fails with
+`crs.not_on_page`, in `crs_definition` or in `lonLat`: hide the readout
+rather than show a wrong number. A shift to WGS 84 in the CRS's text
+(TOWGS84) is left out: the answers stay on the CRS's own datum.
+
 ### Georeferencing in Python
 
 Each release on GitHub has the `geokit_geo` wheel attached
-(`geokit_geo-0.6.0-py3-none-any.whl`): an Own Environment's Recipe installs
+(`geokit_geo-0.7.0-py3-none-any.whl`): an Own Environment's Recipe installs
 that file. For development, a git dependency on the tag works too:
 
 ```toml
 # an app engine's pyproject.toml
-geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.6.0", subdirectory = "python/geokit-geo" }
+geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.7.0", subdirectory = "python/geokit-geo" }
 ```
 
 ```python
-from geokit_geo import EnuFrame, reproject, suggest_utm
+from geokit_geo import EnuFrame, crs_definition, reproject, suggest_utm
 
 zone = suggest_utm(-43.2, -22.9)                  # "EPSG:31983", SIRGAS 2000 / UTM 23S
 utm = reproject(lon_lat_h, "EPSG:4979", zone)     # (N, 3) float64; heights pass through
 enu = EnuFrame(-43.2, -22.9, 10.0)                # metres east, north, up from a place
 xyz = enu.to_crs(local, zone)
+for_the_page = crs_definition(zone)               # for the viewer's lonLat readout
 ```
 
 A CRS is text: an authority code, compound when heights have a datum of

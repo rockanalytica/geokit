@@ -50,12 +50,14 @@ GeoTIFF grid reader stays, for grids of values.
 
 ## Georeferencing, still to come
 
-### A map under the scene
+### Basemaps: dropped
 
-Basemap tiles and a longitude-latitude readout under the cursor. Tiles come
-in Web Mercator and must be reprojected on the page, probably with proj4js
-(MIT). Which tile sources may be used, and on what terms, is part of the
-decision. Needs its own design session first.
+Streaming basemap tiles were considered and dropped (2026-12-21): no tile
+source is both free and safe for commercial apps used offline (keys,
+billing, no offline storage, access withdrawable), and a satellite picture
+exported for the project is already an Image (README, Images). Reading one
+very large Cloud Optimized GeoTIFF level by level as the camera moves would
+be the way past the Image ceiling, if a project ever needs it.
 
 ### Converting heights with geoid grids
 
