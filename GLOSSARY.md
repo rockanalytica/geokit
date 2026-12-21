@@ -103,6 +103,20 @@ vertical datum its heights are measured from. A height is labelled with
 its vertical datum, never silently taken from another.
 _Avoid_: projection (one part of a CRS), SRS, datum (alone)
 
+**Ellipsoidal height**:
+A height measured from the ellipsoid of a CRS's datum, along its normal.
+_Avoid_: GPS height, height above WGS 84 (when the datum is another)
+
+**Orthometric height**:
+A height measured from a vertical datum whose zero surface is a geoid, so
+that it follows gravity, as surveyed heights and map elevations do.
+_Avoid_: sea level, MSL, altitude (alone)
+
+**Geoid model**:
+A grid of the geoid's height above the ellipsoid, place by place, which
+turns an ellipsoidal height into an orthometric one and back.
+_Avoid_: geoid (alone, for the grid), undulation file
+
 **Registration**:
 A fitted transform that takes data from its own frame into World
 coordinates, with the Control points it was fitted to and their residuals.
