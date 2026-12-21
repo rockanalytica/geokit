@@ -23,6 +23,7 @@ never falling back silently to a rougher one.
 
 from __future__ import annotations
 
+import json
 import warnings
 from functools import lru_cache
 
@@ -132,6 +133,52 @@ def search_projected(query: str, limit: int = 50) -> list[tuple[str, str]]:
             if len(out) >= limit:
                 break
     return out
+
+
+def crs_definition(text: str) -> dict:
+    """What a page needs to turn positions in a CRS into longitude and
+    latitude with proj4js, for display: the CRS's horizontal part and its own
+    geographic CRS, both as PROJJSON, and that geographic CRS's short name
+    to show (``SIRGAS 2000``, ``WGS 84``). Longitude and
+    latitude are on the CRS's own datum, so no datum shift is needed (a
+    TOWGS84 shift in the CRS's text is left out). A CRS with no longitude and
+    latitude (geocentric, vertical) fails with ``crs.not_horizontal``; one
+    proj4js would show wrong (axes not east and north, a prime meridian
+    other than Greenwich, longitudes not in degrees), with
+    ``crs.not_on_page``."""
+    crs = crs_of(text)
+    horizontal = crs.sub_crs_list[0] if crs.is_compound else crs
+    # a datum shift to WGS 84 (TOWGS84) would move the answers off the CRS's own datum
+    if horizontal.is_bound:
+        horizontal = horizontal.source_crs
+    if not (horizontal.is_projected or horizontal.is_geographic) or horizontal.is_geocentric:
+        raise Problem(
+            "crs.not_horizontal",
+            f"{text!r} gives no longitude and latitude to show",
+            crs=text,
+        )
+    geographic = horizontal.geodetic_crs
+    # proj4js reads neither axis directions nor a prime meridian other than
+    # Greenwich's correctly: refuse rather than let the page show a wrong place
+    directions = {a.direction.lower() for a in horizontal.axis_info[:2]}
+    meridian = geographic.prime_meridian
+    if (
+        directions != {"east", "north"}
+        or meridian.longitude != 0
+        or geographic.axis_info[0].unit_name != "degree"
+    ):
+        raise Problem(
+            "crs.not_on_page",
+            f"{text!r} cannot be shown as longitude and latitude on the page: "
+            "its axes are not east and north, or its longitudes are not "
+            "degrees from Greenwich",
+            crs=text,
+        )
+    return {
+        "crs": json.loads(horizontal.to_json()),
+        "geographic": json.loads(geographic.to_json()),
+        "datum": geographic.name,
+    }
 
 
 def prj_wkt(text: str) -> str:

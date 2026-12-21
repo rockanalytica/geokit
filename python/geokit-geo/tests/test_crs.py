@@ -1,12 +1,16 @@
 """CRSs, reprojection and ENU frames against known places, offline."""
 
+import json
+
 import numpy as np
+import pyproj
 import pytest
 
 from geokit_geo.crs import (
     ELLIPSOIDAL,
     EnuFrame,
     choose_origin,
+    crs_definition,
     crs_name,
     prj_wkt,
     reproject,
@@ -92,6 +96,67 @@ def test_refuses_coordinates_that_are_not_triples():
     with pytest.raises(Problem) as e:
         reproject(np.zeros((2, 2)), "EPSG:4326", UTM_23S)
     assert e.value.code == "crs.bad_points"
+
+
+class TestCrsDefinition:
+    def test_gives_the_crs_and_its_own_geographic_crs(self):
+        d = crs_definition(UTM_23S)
+        assert d["crs"]["type"] == "ProjectedCRS"
+        assert d["geographic"]["type"] == "GeographicCRS"
+        assert d["datum"] == "SIRGAS 2000"
+        # the definitions are pyproj's own: they come back as the same CRS
+        assert pyproj.CRS.from_json_dict(d["crs"]).equals(pyproj.CRS(UTM_23S))
+
+    def test_takes_the_horizontal_part_of_a_compound_crs(self):
+        d = crs_definition(UTM_23S + "+5773")
+        assert pyproj.CRS.from_json_dict(d["crs"]).equals(pyproj.CRS(UTM_23S))
+
+    def test_a_geographic_crs_is_its_own_geographic_crs(self):
+        d = crs_definition("EPSG:4674")
+        assert d["crs"] == d["geographic"]
+
+    def test_is_json(self):
+        d = crs_definition(UTM_23S)
+        assert json.loads(json.dumps(d)) == d
+
+    @pytest.mark.parametrize("crs", ["EPSG:4978", "EPSG:5773"])
+    def test_refuses_what_has_no_longitude_and_latitude(self, crs):
+        with pytest.raises(Problem) as e:
+            crs_definition(crs)
+        assert e.value.code == "crs.not_horizontal"
+
+    def test_refuses_what_it_does_not_know(self):
+        with pytest.raises(Problem) as e:
+            crs_definition("EPSG:999999")
+        assert e.value.code == "crs.unknown"
+
+    def test_a_crs_with_a_datum_shift_gives_its_own_datum(self):
+        # a .prj from GDAL often carries TOWGS84: the readout stays on SAD69
+        bound = pyproj.CRS(
+            "+proj=utm +zone=23 +south +ellps=aust_SA +towgs84=-57,1,-41,0,0,0,0 +units=m +no_defs"
+        )
+        assert bound.is_bound
+        d = crs_definition(bound.to_wkt())
+        assert d["crs"]["type"] == "ProjectedCRS"
+        assert d["geographic"]["type"] == "GeographicCRS"
+        geo = pyproj.CRS.from_json_dict(d["geographic"])
+        assert not geo.is_bound
+        lon, _ = pyproj.Transformer.from_crs(
+            pyproj.CRS.from_json_dict(d["crs"]), geo, always_xy=True
+        ).transform(650_000, 7_800_000)
+        assert lon == pytest.approx(-43.567147, abs=1e-6)
+
+    @pytest.mark.parametrize(
+        "crs",
+        [
+            "EPSG:27572",  # NTF (Paris): grads from the Paris meridian
+            "EPSG:22275",  # Cape / Lo15: westing and southing
+        ],
+    )
+    def test_refuses_what_the_page_would_show_wrong(self, crs):
+        with pytest.raises(Problem) as e:
+            crs_definition(crs)
+        assert e.value.code == "crs.not_on_page"
 
 
 class TestEnuFrame:
