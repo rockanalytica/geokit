@@ -1,6 +1,6 @@
 [project]
 name = "geokit-geo"
-version = "0.6.0"
+version = "0.7.0"
 description = "Georeferencing for RockAnalytica's apps: coordinate reference systems, reprojection and local East-North-Up frames"
 authors = [{ name = "RockAnalytica" }]
 license = "Apache-2.0"

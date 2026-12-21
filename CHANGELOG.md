@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.7.0 (2026-12-21)
+
+Longitude and latitude under the cursor. Streaming basemaps were considered
+and dropped (docs/backlog.md): a satellite picture for a project is an
+Image. ADR 0001 is amended: the page may reproject for display only.
+
+### @geokit/viewer
+
+New:
+
+- `./lonlat`: `lonLat(definition)` builds, once per project, a converter
+  whose `toLonLat(position)` gives a World position's longitude and
+  latitude, decimal degrees, on the CRS's own datum (`datum` names it for a
+  caption), or null where it names no place. Converts with proj4js from what
+  `crs_definition` gave; fails with `crs.bad_definition` or
+  `crs.not_on_page`. New dependency: proj4 2.23.0 (MIT).
+- A pick on a Mesh now gives where the pick ray met it, as drawn:
+  `{ kind: "mesh", position }`, World coordinates, or null. An app that
+  compared mesh targets with `{ kind: "mesh" }` changes that comparison.
+  `hitMesh` and `Drawn` move to `./layers/mesh` (still exported from the
+  package).
+- The playground shows the readout under the cursor.
+
+### geokit-geo
+
+New:
+
+- `crs_definition(crs)`: the CRS's horizontal part and its own geographic
+  CRS as PROJJSON, and that geographic CRS's name, for the page. A CRS with
+  no longitude and latitude fails with `crs.not_horizontal`; one proj4js
+  would show wrong (axes not east and north, a prime meridian other than
+  Greenwich, longitudes not in degrees), with `crs.not_on_page`. A TOWGS84
+  shift in the CRS's text is left out.
+
+### Fixtures
+
+`fixtures/crs/`, made by `make.py`: definitions and pyproj's longitudes and
+latitudes for eight CRSs, one with a TOWGS84 shift,, which the viewer matches to half a millimetre.
+
+### Docs
+
+README: the readout, and a satellite picture under the scene as an Image.
+
 ## 0.6.0 (2026-12-21)
 
 Georeferencing, phase 3: Images. The words are in GLOSSARY.md (Image,

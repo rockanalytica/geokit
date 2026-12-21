@@ -30,7 +30,8 @@ export type PickTarget =
   | { kind: "element"; index: number }
   /** One point of a Point Cloud: its node, its index in that node, and where it is (World coordinates). */
   | { kind: "point"; node: string; index: number; position: Vec3 }
-  | { kind: "mesh" }
+  /** A Mesh, and where the pick ray met it (World coordinates), or null if that is not known. */
+  | { kind: "mesh"; position: Vec3 | null }
   /**
    * A place on an Image: its pixel in the Image's Frame (column, −row) and
    * where that is, World coordinates; null where the pick ray, worked out in

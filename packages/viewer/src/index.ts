@@ -103,7 +103,6 @@ export {
   type Affine2d,
   affine2dOf,
   drapedPixels,
-  hitMesh,
   hitSheet,
   type ImageHit,
   ImageLayer,
@@ -117,6 +116,8 @@ export {
   traceDistances,
 } from "./layers/image";
 export {
+  type Drawn,
+  hitMesh,
   MeshLayer,
   type MeshMode,
   type MeshPlace,
@@ -163,6 +164,7 @@ export {
   type Swatch,
   type Tick,
 } from "./legend";
+export { type CrsDefinition, type LonLat, lonLat } from "./lonlat";
 export { type Leg, MeasureLine, type Measurement, measure, nearestVertex } from "./measure";
 export {
   applyClip,

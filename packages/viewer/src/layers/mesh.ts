@@ -22,11 +22,19 @@ import {
   MeshLambertMaterial,
   type Plane,
   type ShaderMaterial,
+  Vector3,
 } from "three";
 import { NO_FRAME, pointToWorld, type SceneFrame, toScene } from "../frame";
-import { applyClip, type Pickable, type PickIds, type PickTarget, pickMaterial } from "../picking";
+import {
+  applyClip,
+  type Pickable,
+  type PickIds,
+  type PickRay,
+  type PickTarget,
+  pickMaterial,
+} from "../picking";
 import { planeCrossing } from "../section";
-import type { SectionPlane } from "../types";
+import type { SectionPlane, Vec3 } from "../types";
 
 /** A see-through mesh's own share of its colour, lit by nothing. */
 const OWN_SHARE = 0.55;
@@ -77,6 +85,8 @@ export class MeshLayer implements Pickable {
   /** The vertex colours the geometry holds now, so they are given again only when others are asked. */
   private coloured: Float32Array | null = null;
   private readonly pickIds: PickIds;
+  /** The Section clipping it now, to leave out of picks what is not drawn. */
+  private clip: { planes: Plane[]; intersect: boolean } | null = null;
   private readonly origin: [number, number, number];
   /** The vertices in Scene coordinates, as the GPU has them. */
   private readonly vertices: Float32Array;
@@ -220,6 +230,7 @@ export class MeshLayer implements Pickable {
    * what is behind all of them goes. Null puts the mesh back under the renderer's.
    */
   setClip(planes: readonly Plane[] | null, intersect: boolean) {
+    this.clip = planes ? { planes: [...planes], intersect } : null;
     applyClip(
       [...Object.values(this.materials), this.lineMaterial, this.pickMaterial],
       planes,
@@ -237,8 +248,35 @@ export class MeshLayer implements Pickable {
     this.crossing.material = this.lineMaterial;
   }
 
-  resolvePick(id: number): PickTarget | null {
-    return id === this.pickId ? { kind: "mesh" } : null;
+  /**
+   * The Mesh, and where the pick ray meets it as drawn (World coordinates,
+   * double precision), or null where the ray misses what is drawn. O(faces)
+   * per pick.
+   */
+  resolvePick(id: number, _detail?: number, ray?: PickRay): PickTarget | null {
+    if (id !== this.pickId) return null;
+    if (!ray) return { kind: "mesh", position: null };
+    // the geometry stays put and the object moves: meet it in the geometry's place
+    const [dx, dy, dz] = this.object.position.toArray();
+    const moved = (q: Vec3): Vec3 => [q[0] + dx, q[1] + dy, q[2] + dz];
+    const o = ray.origin;
+    const h = hitMesh(
+      { origin: [o[0] - dx, o[1] - dy, o[2] - dz], direction: ray.direction },
+      this.source,
+      (q) => this.unclipped(moved(q)),
+    );
+    return { kind: "mesh", position: h ? moved(h.position) : null };
+  }
+
+  /** Whether a Section leaves this place, World coordinates, drawn: as three.js clips. */
+  private unclipped(q: Vec3): boolean {
+    const c = this.clip;
+    if (!c || c.planes.length === 0) return true;
+    const o = this.frame.origin;
+    const at = new Vector3(q[0] - o[0], q[1] - o[1], q[2] - o[2]);
+    // a negative distance is clipped: by any plane, or with intersect by all
+    const kept = c.planes.map((pl) => pl.distanceToPoint(at) >= 0);
+    return c.intersect ? kept.some(Boolean) : kept.every(Boolean);
   }
 
   dispose() {
@@ -249,4 +287,54 @@ export class MeshLayer implements Pickable {
     for (const m of Object.values(this.materials)) m.dispose();
     this.pickMaterial.dispose();
   }
+}
+
+/** Whether a place, World coordinates, is drawn; true when nothing is said. */
+export type Drawn = (position: Vec3) => boolean;
+
+/** The ray's nearest crossing of a Mesh's triangles that is `drawn` (Möller–Trumbore, double precision), or null. */
+export function hitMesh(
+  ray: PickRay,
+  mesh: MeshSource,
+  drawn: Drawn = () => true,
+): { position: Vec3; distance: number } | null {
+  const { origin: o, direction: d } = ray;
+  const v = mesh.vertices;
+  const f = mesh.faces;
+  let best = Number.POSITIVE_INFINITY;
+  for (let i = 0; i + 2 < f.length; i += 3) {
+    const a = (f[i] ?? 0) * 3;
+    const b = (f[i + 1] ?? 0) * 3;
+    const c = (f[i + 2] ?? 0) * 3;
+    const ax = v[a] ?? 0;
+    const ay = v[a + 1] ?? 0;
+    const az = v[a + 2] ?? 0;
+    const e1x = (v[b] ?? 0) - ax;
+    const e1y = (v[b + 1] ?? 0) - ay;
+    const e1z = (v[b + 2] ?? 0) - az;
+    const e2x = (v[c] ?? 0) - ax;
+    const e2y = (v[c + 1] ?? 0) - ay;
+    const e2z = (v[c + 2] ?? 0) - az;
+    const px = d[1] * e2z - d[2] * e2y;
+    const py = d[2] * e2x - d[0] * e2z;
+    const pz = d[0] * e2y - d[1] * e2x;
+    const det = e1x * px + e1y * py + e1z * pz;
+    if (det === 0) continue;
+    const inv = 1 / det;
+    const tx = o[0] - ax;
+    const ty = o[1] - ay;
+    const tz = o[2] - az;
+    const s = (tx * px + ty * py + tz * pz) * inv;
+    if (s < 0 || s > 1) continue;
+    const qx = ty * e1z - tz * e1y;
+    const qy = tz * e1x - tx * e1z;
+    const qz = tx * e1y - ty * e1x;
+    const w = (d[0] * qx + d[1] * qy + d[2] * qz) * inv;
+    if (w < 0 || s + w > 1) continue;
+    const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+    if (t > 0 && t < best && drawn([o[0] + t * d[0], o[1] + t * d[1], o[2] + t * d[2]])) best = t;
+  }
+  return Number.isFinite(best)
+    ? { position: [o[0] + best * d[0], o[1] + best * d[1], o[2] + best * d[2]], distance: best }
+    : null;
 }

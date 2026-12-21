@@ -26,7 +26,9 @@ Written here, not taken from an app: `crates/geokit-env/src/install.rs`,
 `packages/viewer/src/host.ts`, `legend.ts`, `measure.ts`, `vec.ts`,
 `layers/blocks.ts`, `layers/frusta.ts`, `layers/image.ts`, `image.worker.ts`, `image.start.ts`,
 `lasso.ts`, `playground/`, and their tests;
+`packages/viewer/src/lonlat.ts`;
 `python/geokit-geo/src/geokit_geo/images.py`; `fixtures/image/make.py`;
+`fixtures/crs/make.py`;
 `packages/ui/src/contrast.test.ts`. The changes to the files above, listed
 in [CHANGELOG.md](../CHANGELOG.md), were written here too.
 

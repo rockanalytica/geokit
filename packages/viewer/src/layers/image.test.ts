@@ -18,13 +18,13 @@ import type { Vec3 } from "../types";
 import {
   affine2dOf,
   drapedPixels,
-  hitMesh,
   hitSheet,
   ImageLayer,
   sheetTriangles,
   tilesOf,
   traceDistances,
 } from "./image";
+import { hitMesh } from "./mesh";
 
 const reg = (linear: number[][], translation: number[], model = "affine2d"): Registration =>
   ({
