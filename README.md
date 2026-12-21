@@ -6,8 +6,10 @@ RockAnalytica's apps share. Apache-2.0, © RockAnalytica. Its words are in
 [CHANGELOG.md](CHANGELOG.md).
 
 The kit names no domain from any app that uses it: no app's words, no app's
-brand. Code flows into an app from here, never back from an app's own code.
-Anything two apps need is written here.
+brand. Anything two apps need is written here, or brought here from an
+app's own code by RockAnalytica, its copyright holder, under the kit's
+licence; each file brought in is listed in
+[docs/provenance.md](docs/provenance.md).
 
 | Part                                 | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
