@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.8.0 (2026-12-21)
+
+Heights through geoid models. The words are in GLOSSARY.md (Ellipsoidal
+height, Orthometric height, Geoid model).
+
+### geokit-geo
+
+Changed:
+
+- `reproject` converts heights between two vertical datums when PROJ's
+  best transformation for them can run, through a geoid model. PROJ's
+  ballpark, which keeps the height as it is, stays refused: between datums
+  PROJ knows no other way to link, this still fails with
+  `height.datum_mismatch` (whose English changed). Ellipsoidal to EGM96
+  heights, refused before, now converts once EGM96's grid is installed.
+- `crs.grid_missing` names the missing grids (`grids`, comma-separated) and
+  says whether PROJ's grid server has them all (`fetchable`), so an app
+  can offer the download.
+
+New, in `grids`:
+
+- `grids_needed(source, target)`: the grids a conversion lacks, with size,
+  checksum, producer, licence and credit from PROJ's grid server.
+- `fetch_grids(names, directory, progress)`: downloads them once, checked
+  against the server's SHA-256, leaving nothing half-written; grids it
+  already put there are reused without asking the server, so it works
+  offline. Fails with `grid.unknown`, or `grid.download_failed` (also when
+  a download stalls or breaks off). Goes through the system's proxy, as
+  urllib finds it. Connects by IPv4 first, since
+  where IPv6 is routed nowhere Python's own connection waits minutes
+  before trying IPv4.
+- `use_grids(directory)`: where PROJ looks. PROJ's own on-demand downloads
+  stay off, as pyproj leaves them unless `PROJ_NETWORK` turns them on.
+- `grids_installed(directory)`: what is there, with licences and credits,
+  offline.
+
+### Tests and CI
+
+The grid tests use a local stand-in for PROJ's server, and fetch the real
+EGM96 grid (2.7 MB) once into `python/geokit-geo/.grids`, cached in CI.
+EGM2008 (81 MB) is tested only with `GEOKIT_TEST_EGM2008=1`. Tests run with
+PROJ's per-user directory set aside, so they see no grid another program
+installed.
+
 ## 0.7.0 (2026-12-21)
 
 Longitude and latitude under the cursor. Streaming basemaps were considered

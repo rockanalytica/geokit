@@ -25,13 +25,13 @@ app's bundler compiles them.
 
 ```jsonc
 // package.json
-"@geokit/ui": "github:rockanalytica/geokit#v0.7.0&path:packages/ui",
-"@geokit/viewer": "github:rockanalytica/geokit#v0.7.0&path:packages/viewer"
+"@geokit/ui": "github:rockanalytica/geokit#v0.8.0&path:packages/ui",
+"@geokit/viewer": "github:rockanalytica/geokit#v0.8.0&path:packages/viewer"
 ```
 
 ```toml
 # Cargo.toml
-geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.7.0" }
+geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.8.0" }
 ```
 
 ### Brand slots
@@ -168,12 +168,12 @@ rather than show a wrong number. A shift to WGS 84 in the CRS's text
 ### Georeferencing in Python
 
 Each release on GitHub has the `geokit_geo` wheel attached
-(`geokit_geo-0.7.0-py3-none-any.whl`): an Own Environment's Recipe installs
+(`geokit_geo-0.8.0-py3-none-any.whl`): an Own Environment's Recipe installs
 that file. For development, a git dependency on the tag works too:
 
 ```toml
 # an app engine's pyproject.toml
-geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.7.0", subdirectory = "python/geokit-geo" }
+geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.8.0", subdirectory = "python/geokit-geo" }
 ```
 
 ```python
@@ -187,10 +187,34 @@ for_the_page = crs_definition(zone)               # for the viewer's lonLat read
 ```
 
 A CRS is text: an authority code, compound when heights have a datum of
-their own (`EPSG:31983+5773`), or WKT2. No height is ever converted from
-one vertical datum to another: that fails with the Problem
-`height.datum_mismatch`, and a transformation whose PROJ grid is missing
-fails with `crs.grid_missing` rather than falling back to a rough one.
+their own (`EPSG:31983+5773`), or WKT2. Heights are converted between
+vertical datums by PROJ, through a geoid model, once its grid is installed.
+A transformation whose grid is missing fails with `crs.grid_missing`
+rather than falling back to a rough one, and between datums PROJ knows no
+way to link it fails with `height.datum_mismatch`.
+
+```python
+from geokit_geo import Problem, fetch_grids, grids_installed, grids_needed, reproject, use_grids
+
+use_grids(app_data / "grids")                      # once, at start: where PROJ looks
+try:
+    h = reproject(xyz, "EPSG:4979", f"{zone}+5773")  # ellipsoidal to EGM96 heights
+except Problem as p:
+    if p.code == "crs.grid_missing" and p.params["fetchable"]:
+        offer = grids_needed("EPSG:4979", f"{zone}+5773")  # names, sizes, licences
+        # ask "Download the EGM96 geoid model (2.7 MB)?", then, in a Job:
+        fetch_grids([g.name for g in offer], app_data / "grids", progress)
+credits = [g.credit for g in grids_installed(app_data / "grids") if g.credit]
+```
+
+Nothing is fetched unless asked: PROJ's own on-demand downloads stay off
+(as pyproj leaves them, unless `PROJ_NETWORK` turns them on), so a
+conversion never waits on a download. Grids come from PROJ's grid server
+(cdn.proj.org), through the system's proxy if there is one, into a
+directory the app names; asking again for grids already there needs no
+server. Show the credit of any grid
+that asks for one (the CC-BY ones). Brazil's own vertical datum (through
+IBGE's hgeoHNOR2020) is not on PROJ's server and is not supported yet.
 
 ```python
 from geokit_geo import RegistrationPoint, fit, fit_frames, reproject_registration

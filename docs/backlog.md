@@ -59,10 +59,11 @@ exported for the project is already an Image (README, Images). Reading one
 very large Cloud Optimized GeoTIFF level by level as the camera moves would
 be the way past the Image ceiling, if a project ever needs it.
 
-### Converting heights with geoid grids
+### Heights on Brazil's vertical datum
 
-Today the kit labels heights and refuses to convert between vertical
-datums. Converting through a geoid grid that the kit ships (EGM2008, or a
-national model such as Brazil's hgeoHNOR) is planned. Each grid's licence
-needs checking first: EGM2008 is free to use, a national model may have
-its own terms. Needs its own design session first.
+Heights through geoid models shipped in 0.8.0, through PROJ. Brazil's own
+vertical datum (Imbituba and Santana, through IBGE's hgeoHNOR2020) was
+left out: it is not on PROJ's grid server, PROJ's EPSG database has no
+transformation for it, and IBGE's terms for its geoid models are
+unconfirmed. Supporting it would mean reading IBGE's grid and writing the
+transformation in the kit. Revisit once IBGE's terms are known.
