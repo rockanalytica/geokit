@@ -34,4 +34,9 @@ they end with `(keep)`).
 - `pnpm install`, then `pnpm check` (Biome, tsc, vitest, domain gate,
   licence gate). Windows host, PowerShell 5.1: no `&&`.
 - `cargo test`; `cargo clippy --all-targets -- -D warnings`; `cargo fmt`.
+- To see the viewer draw and pick, run the headless GL self-test from
+  `packages/viewer`: set `GEOKIT_BROWSER` to a Chromium-based browser (Edge
+  on Windows), then `npx vitest run src/shaders.gl.test.ts` (about 75 s).
+  The desktop app's browser pane pauses WebGL while hidden, so a draw or
+  pick there proves nothing.
 - The ignored tests install real Environments: see their doc comments.
