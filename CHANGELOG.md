@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.6.0 (2026-12-21)
+
+Georeferencing, phase 3: Images. The words are in GLOSSARY.md (Image,
+Image layer and its placements, Trace); the Image's Frame in ADR 0003.
+
+### @geokit/viewer
+
+New:
+
+- `./image`: `readImage(bytes, { worldFile, prj, ceiling, bandPixels })` reads a GeoTIFF
+  (its transform, tie point and pixel size, PixelIsPoint, EPSG code and
+  no-data value), or a PNG or JPEG with a world file and a `.prj`, as an
+  RGBA Image and the `affine2d` Registration its file states, from the
+  Image's Frame (column, −row). Only 8-bit grey, RGB, RGBA and palette
+  Images, grey with its alpha band too: anything else fails with
+  `image.not_colours`. Above `IMAGE_CEILING` (256 million pixels) it is read
+  reduced, from the GeoTIFF's overviews where it has them (never its masks),
+  else a band of rows at a time, so memory stays near the reduced size; a
+  PNG or JPEG is drawn a strip at a time, within browsers' canvas limits
+  (`BAND_PIXELS`, 16 million pixels, for both). Also `parseWorldFile`,
+  `registrationOfAffine`, `decodedSize`. New dependency: geotiff (MIT).
+- `./image.worker`, `startImageWorker` and `readImageInWorker`: the same in
+  a Worker, the bytes and pixels handed over rather than copied; a worker
+  that fails to load or dies rejects with `image.unreadable`.
+- `./image-layer`: `ImageLayer`, an Image flat at an elevation, standing
+  along a bent Trace (both sides, past its ends straight on), or draped from
+  above on a Mesh; in tiles of at most 4096 pixels with mipmaps; no-data
+  transparent, an opacity, clipped by Sections. A tile as wide as the Image
+  is a view of its pixels, and each tile lets go of its pixels once they are
+  on the GPU. `apply` leaves the layer's `object.visible` to the app. Picked
+  as one id; the pick target `{ kind: "image", pixel, position }` is worked
+  out from the pick ray in double precision, at the nearest place drawn:
+  not where a Section clips, nor a draped Mesh's part off the Image.
+- `PickRay`: `LayerHost.pickAt` now hands the layers the ray through the
+  picked pixel, World coordinates, as `resolvePick`'s third argument.
+
+### geokit-geo
+
+New:
+
+- `reproject_registration(registration, crs, width, height)`: an Image's
+  Registration into another CRS, as the `affine2d` that best fits an 11 by
+  11 grid of its points reprojected exactly; its control and check points
+  come along. Fails with `registration.not_affine` when that is more than
+  half a pixel off, and `registration.not_2d` or `registration.no_crs`.
+
+### Fixtures
+
+`fixtures/image/`, made by `make.py`: tiny GeoTIFFs and a PNG with a world
+file, each with the result both languages expect.
+
+The playground draws an Image of each placement, the flat one read in the
+Worker from a PNG and its world file; its self-test fails if a sweep misses
+any of them.
+
 ## 0.5.0 (2026-12-20)
 
 Georeferencing, phase 2: Registrations, fitted in Python and applied and

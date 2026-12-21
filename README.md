@@ -25,13 +25,13 @@ app's bundler compiles them.
 
 ```jsonc
 // package.json
-"@geokit/ui": "github:rockanalytica/geokit#v0.5.0&path:packages/ui",
-"@geokit/viewer": "github:rockanalytica/geokit#v0.5.0&path:packages/viewer"
+"@geokit/ui": "github:rockanalytica/geokit#v0.6.0&path:packages/ui",
+"@geokit/viewer": "github:rockanalytica/geokit#v0.6.0&path:packages/viewer"
 ```
 
 ```toml
 # Cargo.toml
-geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.5.0" }
+geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.6.0" }
 ```
 
 ### Brand slots
@@ -114,18 +114,41 @@ const hit = host.pickAt(x, y, camera); // { layer, id, target } or null, World c
 ```
 
 `pnpm --filter @geokit/viewer playground` serves a page with a synthetic
-Point Cloud, Mesh, Blocks, a Section and a legend, far from World zero as
-projected coordinates are: the first place the shaders run.
+Point Cloud, Mesh, Blocks, Images, a Section and a legend, far from World
+zero as projected coordinates are: the first place the shaders run.
+
+### Images
+
+```ts
+import { ImageLayer, readImageInWorker, startImageWorker } from "@geokit/viewer";
+
+const worker = startImageWorker(); // Vite: exclude @geokit/viewer from optimizeDeps if pre-bundled
+// a GeoTIFF states its own place; a PNG or JPEG takes a world file and a .prj
+const { image, registration, crs } = await readImageInWorker(worker, bytes, { worldFile, prj });
+// flat at an elevation; standing along a Trace; or draped from above on a Mesh
+const layer = host.add(
+  new ImageLayer(image, registration, { kind: "flat", elevation: 0 }, { opacity: 1 }, host.frame),
+);
+const hit = host.pickAt(x, y, camera); // target { kind: "image", pixel: [column, -row], position }
+```
+
+An Image's Frame is (column, −row) from its top-left corner (ADR 0003), so
+a scan is fitted to Control points with the same `fit` as any Frame, and a
+standing Image's Registration gives (distance along the Trace, elevation).
+Only 8-bit colours are Images: a file of 16-bit, float or many bands fails
+with `image.not_colours`. Above 256 million pixels an Image is read
+reduced, its Frame still the file's. An Image in another CRS than the
+scene's is placed from Python with `reproject_registration`, below.
 
 ### Georeferencing in Python
 
 Each release on GitHub has the `geokit_geo` wheel attached
-(`geokit_geo-0.5.0-py3-none-any.whl`): an Own Environment's Recipe installs
+(`geokit_geo-0.6.0-py3-none-any.whl`): an Own Environment's Recipe installs
 that file. For development, a git dependency on the tag works too:
 
 ```toml
 # an app engine's pyproject.toml
-geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.5.0", subdirectory = "python/geokit-geo" }
+geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.6.0", subdirectory = "python/geokit-geo" }
 ```
 
 ```python
@@ -144,12 +167,15 @@ one vertical datum to another: that fails with the Problem
 fails with `crs.grid_missing` rather than falling back to a rough one.
 
 ```python
-from geokit_geo import RegistrationPoint, fit, fit_frames
+from geokit_geo import RegistrationPoint, fit, fit_frames, reproject_registration
 
 points = [RegistrationPoint("p1", own_xyz, world_xyz), ...]   # use="check" keeps one out
 r = fit("similarity3d", points, crs=zone, max_error=0.5)    # robust: rejects what disagrees
 r.apply(cloud_xyz)                                          # Frame to World coordinates
 json_for_the_page = r.to_json()                             # read by parseRegistration
+
+# an Image in degrees, in a UTM scene: the best affine, refused past half a pixel off
+utm_sheet = reproject_registration(sheet, zone, width_px, height_px)
 
 several = fit_frames({"A": a_points, "B": b_points}, world_points, check={"p9"})
 ```

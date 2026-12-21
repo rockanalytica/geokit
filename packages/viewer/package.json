@@ -1,6 +1,6 @@
 {
   "name": "@geokit/viewer",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -11,6 +11,10 @@
     "./frame": "./src/frame.ts",
     "./frusta": "./src/layers/frusta.ts",
     "./host": "./src/host.ts",
+    "./image": "./src/image.ts",
+    "./image-layer": "./src/layers/image.ts",
+    "./image.start": "./src/image.start.ts",
+    "./image.worker": "./src/image.worker.ts",
     "./lasso": "./src/lasso.ts",
     "./legend": "./src/legend.ts",
     "./measure": "./src/measure.ts",
@@ -29,6 +33,7 @@
     "playground": "vite playground"
   },
   "dependencies": {
+    "geotiff": "2.1.3",
     "three": "^0.186.0",
     "zod": "^4.6.7"
   },

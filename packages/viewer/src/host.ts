@@ -13,6 +13,7 @@ import {
   type OrthographicCamera,
   type PerspectiveCamera,
   Plane,
+  Raycaster,
   type Scene,
   Vector2,
   WebGLRenderTarget,
@@ -24,6 +25,7 @@ import {
   type Pickable,
   PickIdPool,
   type PickPass,
+  type PickRay,
   type PickTarget,
   toClipPlane,
 } from "./picking";
@@ -214,6 +216,7 @@ export class LayerHost {
     if (pickable.length === 0) return null;
     this.target ??= new WebGLRenderTarget(1, 1);
     const target = this.target;
+    const ray = this.rayAt(px + 0.5, py + 0.5, w, h, camera);
 
     const before = {
       target: renderer.getRenderTarget(),
@@ -247,7 +250,7 @@ export class LayerHost {
       const owner = pickable.find((l) => l.resolvePick(id) !== null);
       if (!owner) return null;
       const detail = owner.needsDetail ? pass([owner], "detail") : undefined;
-      const hit = owner.resolvePick(id, detail);
+      const hit = owner.resolvePick(id, detail, ray);
       return hit ? { layer: owner, id, target: hit } : null;
     } finally {
       renderer.setRenderTarget(before.target);
@@ -257,6 +260,25 @@ export class LayerHost {
       else camera.clearViewOffset();
       camera.updateProjectionMatrix();
     }
+  }
+
+  /** The line through (x, y), CSS px, World coordinates: from the camera as it is before a pick narrows it. */
+  private rayAt(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    camera: PerspectiveCamera | OrthographicCamera,
+  ): PickRay {
+    camera.updateMatrixWorld();
+    const caster = new Raycaster();
+    caster.setFromCamera(new Vector2((x / w) * 2 - 1, 1 - (y / h) * 2), camera);
+    const o = caster.ray.origin;
+    const d = caster.ray.direction;
+    return {
+      origin: pointToWorld([o.x, o.y, o.z], this.frame.origin),
+      direction: [d.x, d.y, d.z],
+    };
   }
 
   dispose(): void {

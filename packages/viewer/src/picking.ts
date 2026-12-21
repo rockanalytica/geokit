@@ -30,7 +30,20 @@ export type PickTarget =
   | { kind: "element"; index: number }
   /** One point of a Point Cloud: its node, its index in that node, and where it is (World coordinates). */
   | { kind: "point"; node: string; index: number; position: Vec3 }
-  | { kind: "mesh" };
+  | { kind: "mesh" }
+  /**
+   * A place on an Image: its pixel in the Image's Frame (column, −row) and
+   * where that is, World coordinates; null where the pick ray, worked out in
+   * double precision, just misses what the id pass saw.
+   */
+  | { kind: "image"; pixel: [number, number] | null; position: Vec3 | null };
+
+/** The line through the picked pixel, World coordinates: from the camera, away from it. */
+export interface PickRay {
+  origin: Vec3;
+  /** Unit length. */
+  direction: Vec3;
+}
 
 /** A layer that can render its ids and name what an id is. */
 export interface Pickable {
@@ -39,8 +52,12 @@ export interface Pickable {
   /** Swap to id materials; hide what has no id. */
   enterPick(pass?: PickPass): void;
   exitPick(): void;
-  /** What `id` is, if it is this layer's; `detail` is the second pass's index, for a layer that has one. */
-  resolvePick(id: number, detail?: number): PickTarget | null;
+  /**
+   * What `id` is, if it is this layer's; `detail` is the second pass's index,
+   * for a layer that has one; `ray` the line through the picked pixel, for a
+   * layer that works out where on itself the pick fell.
+   */
+  resolvePick(id: number, detail?: number, ray?: PickRay): PickTarget | null;
   /** True when `id` alone is not enough: the host then renders the `detail` pass and reads it. */
   readonly needsDetail?: boolean;
 }

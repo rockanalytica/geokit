@@ -1,6 +1,8 @@
 // The playground: the one place the shaders actually run. A synthetic Point
-// Cloud, a Mesh, a field of Blocks, a ring of camera Frusta and a ring of
-// Control points with their residual arrows, drawn through
+// Cloud, a Mesh, a field of Blocks, a ring of camera Frusta, a ring of
+// Control points with their residual arrows, and three Images (flat, read
+// from a PNG and its world file in a Worker; standing along a bent Trace;
+// draped on a terrain), drawn through
 // a LayerHost, under a Section or a clip box, picked with the mouse, with a
 // legend, a measuring line and a lasso (alt-drag) that marks points. `?selftest` runs the checks a headless browser can read
 // back (see `selftest`), and writes them into #result. Everything stands far
@@ -28,9 +30,11 @@ import {
   CYCLE,
   chooseOrigin,
   clipBox,
+  type DecodedImage,
   EMBER,
   type Frustum,
   FrustumLayer,
+  ImageLayer,
   insideLasso,
   LassoPath,
   LayerHost,
@@ -41,10 +45,13 @@ import {
   type PickHit,
   type PlacedPoint,
   PointCloudLayer,
+  type Registration,
+  readImageInWorker,
   type SectionSpec,
   sectionPosition,
   sectionSpec,
   simplifyPath,
+  startImageWorker,
   type ValueView,
   type Vec2,
   type Vec3,
@@ -252,6 +259,139 @@ const ARROWS = 200;
 const controlView = (highlight: number | null) => ({ exaggeration: ARROWS, highlight });
 const controlPoints = host.add(new ControlPointLayer(controlRing(), controlView(null), host.frame));
 
+// ---- Images ------------------------------------------------------------------
+
+/** Whether the next frame draws: set by whatever changes the scene. */
+let needsDraw = true;
+
+/**
+ * A w × h test pattern, RGBA: hue across, a 10-pixel checker, a red square
+ * at the top-left corner (so a mirrored or upside-down Image shows), and,
+ * with `gaps`, its bottom-right corner cut away as no data.
+ */
+function pattern(w: number, h: number, hue: number, gaps = false): DecodedImage {
+  const rgba = new Uint8Array(w * h * 4);
+  for (let row = 0; row < h; row++)
+    for (let col = 0; col < w; col++) {
+      const i = (row * w + col) * 4;
+      const t = col / w;
+      const dark = (Math.floor(col / 10) + Math.floor(row / 10)) % 2 === 0 ? 0.75 : 1;
+      const corner = col < 10 && row < 10;
+      rgba[i] = corner ? 220 : 255 * dark * (0.5 + 0.5 * Math.cos(2 * Math.PI * (t + hue)));
+      rgba[i + 1] = corner
+        ? 30
+        : 255 * dark * (0.5 + 0.5 * Math.cos(2 * Math.PI * (t + hue + 1 / 3)));
+      rgba[i + 2] = corner
+        ? 30
+        : 255 * dark * (0.5 + 0.5 * Math.cos(2 * Math.PI * (t + hue + 2 / 3)));
+      rgba[i + 3] = gaps && col + row > w + h - 40 ? 0 : 255;
+    }
+  return { width: w, height: h, columns: w, rows: h, rgba };
+}
+
+const registration = (linear: number[][], translation: number[]): Registration => ({
+  version: 1,
+  model: "affine2d",
+  crs: null,
+  linear,
+  translation,
+  points: [],
+  rms: { fit: null, check: null },
+});
+
+// standing: 160 m along a Trace bent twice behind the scene, from 10 m below to 40 m above
+const standing = host.add(
+  new ImageLayer(
+    pattern(160, 50, 0.1),
+    registration(
+      [
+        [1, 0],
+        [0, 1],
+      ],
+      [0, 40],
+    ),
+    {
+      kind: "standing",
+      trace: [
+        [at(-80, 60, 0)[0], at(-80, 60, 0)[1]],
+        [at(0, 85, 0)[0], at(0, 85, 0)[1]],
+        [at(80, 60, 0)[0], at(80, 60, 0)[1]],
+      ],
+    },
+    { opacity: 1 },
+    host.frame,
+  ),
+);
+standing.object.name = "Image, standing";
+
+// draped: a 50 m terrain in front, left; the Image's pixels are metres
+const terrainGrid = (() => {
+  const n = 26;
+  const vertices = new Float64Array(n * n * 3);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const [x, y] = [-110 + 2 * i, -100 + 2 * j];
+      vertices.set(at(x, y, terrain(x, y) - 20), (j * n + i) * 3);
+    }
+  const faces: number[] = [];
+  for (let j = 0; j + 1 < n; j++)
+    for (let i = 0; i + 1 < n; i++) {
+      const k = j * n + i;
+      faces.push(k, k + 1, k + n, k + 1, k + n + 1, k + n);
+    }
+  return { vertices, faces: Uint32Array.from(faces) };
+})();
+const draped = host.add(
+  new ImageLayer(
+    pattern(50, 50, 0.6),
+    registration(
+      [
+        [1, 0],
+        [0, 1],
+      ],
+      [at(-110, -50, 0)[0], at(-110, -50, 0)[1]],
+    ),
+    { kind: "draped", mesh: terrainGrid },
+    { opacity: 1 },
+    host.frame,
+  ),
+);
+draped.object.name = "Image, draped";
+
+// flat: written as a PNG with a world file, read back in a Worker, laid 45 m down
+let flat: ImageLayer | null = null;
+const imagesReady = (async () => {
+  const sheet = pattern(220, 160, 0.35, true);
+  const canvas = new OffscreenCanvas(sheet.width, sheet.height);
+  canvas
+    .getContext("2d")
+    ?.putImageData(new ImageData(new Uint8ClampedArray(sheet.rgba), sheet.width), 0, 0);
+  const png = await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer();
+  // its top-left pixel's centre, as a world file gives it
+  const [x0, y1] = at(-110, 50, 0);
+  const worldFile = ["1", "0", "0", "-1", `${x0 + 0.5}`, `${y1 - 0.5}`].join("\n");
+  const worker = startImageWorker();
+  try {
+    const read = await readImageInWorker(worker, png, { worldFile });
+    if (!read.registration) throw new Error("the world file was not read");
+    flat = host.add(
+      new ImageLayer(
+        read.image,
+        read.registration,
+        { kind: "flat", elevation: PLACE[2] - 45 },
+        {
+          opacity: 1,
+        },
+        host.frame,
+      ),
+    );
+    flat.object.name = "Image, flat";
+    needsDraw = true;
+  } finally {
+    worker.terminate();
+  }
+})();
+
 const lasso = new LassoPath();
 scene.add(lasso.object);
 /** The root node's positions, kept to lasso them. */
@@ -259,7 +399,6 @@ let rootPositions: Float32Array | null = null;
 
 // ---- Controls ---------------------------------------------------------------
 
-let needsDraw = true;
 let colormap: Colormap = EMBER;
 const picked: Vec3[] = [];
 
@@ -330,12 +469,17 @@ function describe(hit: PickHit | null): string {
     return `control point ${t.index} (arrows ×${ARROWS})`;
   if (t.kind === "element")
     return `block ${t.index} at ${(blockLayer.block(t.index)?.centre ?? []).join(", ")}`;
+  if (t.kind === "image")
+    return `${hit.layer.object.name.toLowerCase()} at pixel ${
+      t.pixel ? t.pixel.map((c) => c.toFixed(1)).join(", ") : "?"
+    }`;
   return t.kind;
 }
 
 function where(hit: PickHit | null): Vec3 | null {
   if (!hit) return null;
   if (hit.target.kind === "point") return hit.target.position;
+  if (hit.target.kind === "image") return hit.target.position;
   if (hit.target.kind === "element" && hit.layer === blockLayer)
     return blockLayer.block(hit.target.index)?.centre ?? null;
   return null;
@@ -438,6 +582,7 @@ $("status").textContent = "ready";
  * say, leaves every sweep empty, and that must not pass.
  */
 async function selftest() {
+  await imagesReady;
   await new Promise((r) => setTimeout(r, 1500));
   needsDraw = true;
   await new Promise((r) => setTimeout(r, 300));
@@ -491,7 +636,9 @@ async function selftest() {
   const programs = renderer.info.programs?.length ?? 0;
   const glError = gl.getError();
   const failures: string[] = [];
-  for (const name of [cloud, mesh, blockLayer, frusta].map((l) => l.object.name))
+  const named = [cloud, mesh, blockLayer, frusta, standing, draped, flat];
+  if (!flat) failures.push("the flat Image was not read");
+  for (const name of named.flatMap((l) => (l ? [l.object.name] : [])))
     if (!openLayers.includes(name)) failures.push(`the open sweep hit no ${name}`);
   if (cloud.resident === 0) failures.push("no Point Cloud node is resident");
   if (marked === 0) failures.push("the lasso marked no point");

@@ -1,0 +1,22 @@
+{
+  "width": 3,
+  "height": 2,
+  "crs": "EPSG:31983",
+  "registration": {
+    "version": 1,
+    "model": "affine2d",
+    "crs": "EPSG:31983",
+    "linear": [[2, 0.0], [0, 2.0]],
+    "translation": [999, 2001],
+    "points": [],
+    "rms": {
+      "fit": null,
+      "check": null
+    }
+  },
+  "rgba": [
+    0, 0, 0, 0, 50, 50, 50, 255, 100, 100, 100, 255, 150, 150, 150, 255, 200, 200, 200, 255, 250,
+    250, 250, 255
+  ],
+  "problem": null
+}

@@ -1,14 +1,14 @@
 // three.js layers the apps share: a point cloud, a mesh, blocks, camera
-// frusta, control points, the value shader they colour through, GPU picking,
+// frusta, control points, Images, the value shader they colour through, GPU picking,
 // section planes, a layer host that ties them together, a legend, a
-// measurement, a lasso, and the Registrations Python fits. Framework-free, and named
+// measurement, a lasso, the Registrations Python fits, and reading Images. Framework-free, and named
 // for no app's domain. The Viewer that draws them is each app's own.
 //
 // This file is the whole public surface (`index.test.ts` pins it). The
 // package's subpaths — `./value`, `./picking`, `./section`, `./direction`,
 // `./host`, `./legend`, `./measure`, `./colormap`, `./frusta`, `./lasso`, `./control`,
-// `./registration` — are views of the same
-// names, never more.
+// `./registration`, `./image`, `./image-layer` — are views of the same
+// names, never more. `./image.worker` is a Worker's entry, with no names.
 
 export const PACKAGE = "@geokit/viewer" as const;
 
@@ -44,6 +44,21 @@ export {
   type PickHit,
   type PickRead,
 } from "./host";
+export {
+  type Affine,
+  BAND_PIXELS,
+  type DecodedImage,
+  decodedSize,
+  IMAGE_CEILING,
+  type ImageWorkerReply,
+  parseWorldFile,
+  type ReadImage,
+  type ReadImageOptions,
+  readImage,
+  readImageInWorker,
+  registrationOfAffine,
+} from "./image";
+export { startImageWorker } from "./image.start";
 export {
   insideLasso,
   insidePolygon,
@@ -84,6 +99,23 @@ export {
   frustumLines,
   poseOf,
 } from "./layers/frusta";
+export {
+  type Affine2d,
+  affine2dOf,
+  drapedPixels,
+  hitMesh,
+  hitSheet,
+  type ImageHit,
+  ImageLayer,
+  type ImagePlacement,
+  type ImageView,
+  type PixelRect,
+  sheetTriangles,
+  TILE,
+  type Trace,
+  tilesOf,
+  traceDistances,
+} from "./layers/image";
 export {
   MeshLayer,
   type MeshMode,
