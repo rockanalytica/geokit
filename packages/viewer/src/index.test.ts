@@ -5,6 +5,23 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const SURFACE = [
+  "BAND_PIXELS",
+  "IMAGE_CEILING",
+  "startImageWorker",
+  "decodedSize",
+  "parseWorldFile",
+  "readImage",
+  "readImageInWorker",
+  "registrationOfAffine",
+  "TILE",
+  "affine2dOf",
+  "drapedPixels",
+  "hitMesh",
+  "hitSheet",
+  "ImageLayer",
+  "sheetTriangles",
+  "tilesOf",
+  "traceDistances",
   "ARROW_VERTICES",
   "BLUE_ORANGE",
   "BlockLayer",
@@ -124,7 +141,10 @@ describe("the public surface", () => {
       exports: Record<string, string>;
     };
     const index = new Set(Object.keys(await import("./index")));
-    const subpaths = Object.entries(pkg.exports).filter(([k]) => k !== ".");
+    // a Worker's entry holds no names, and runs as it is imported
+    const subpaths = Object.entries(pkg.exports).filter(
+      ([k]) => k !== "." && k !== "./image.worker",
+    );
     expect(subpaths.length).toBeGreaterThanOrEqual(8);
     for (const [path, file] of subpaths) {
       const mod = (await import(
@@ -147,6 +167,10 @@ describe("the public surface", () => {
         "./frame",
         "./frusta",
         "./host",
+        "./image",
+        "./image-layer",
+        "./image.start",
+        "./image.worker",
         "./lasso",
         "./legend",
         "./measure",

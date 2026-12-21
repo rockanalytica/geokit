@@ -8,15 +8,52 @@
 // It serves the playground with Vite, opens it with `?selftest` and reads back
 // what the page wrote: that every program linked with no error logged, and
 // that a sweep of picks found blocks and the mesh, fewer of them under a clip
-// box. No new dependency: Vite is the playground's own.
+// box. It asks the browser through its DevTools protocol, in real time, until
+// the page says it is done: the browser's virtual time does not wait for a
+// Worker, so a page that reads an Image in one would be written out unfinished.
+// No new dependency: Vite is the playground's own; Node has WebSocket.
 
-import { execFile } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Evaluates `expression` in the page, through the DevTools WebSocket at `url`. */
+async function evaluator(url: string) {
+  const socket = new WebSocket(url);
+  await new Promise((ok, fail) => {
+    socket.addEventListener("open", ok, { once: true });
+    socket.addEventListener("error", fail, { once: true });
+  });
+  let next = 1;
+  const waiting = new Map<number, (v: unknown) => void>();
+  socket.addEventListener("message", (e) => {
+    const m = JSON.parse(String(e.data)) as {
+      id?: number;
+      result?: { result?: { value?: unknown } };
+    };
+    if (m.id) waiting.get(m.id)?.(m.result?.result?.value);
+  });
+  return {
+    evaluate: (expression: string) =>
+      new Promise<unknown>((resolve) => {
+        const id = next++;
+        waiting.set(id, resolve);
+        socket.send(
+          JSON.stringify({
+            id,
+            method: "Runtime.evaluate",
+            params: { expression, returnByValue: true },
+          }),
+        );
+      }),
+    close: () => socket.close(),
+  };
+}
 
 const browser = process.env.GEOKIT_BROWSER;
 
@@ -47,25 +84,55 @@ describe.skipIf(!browser)("the shaders in a browser", () => {
     const address = server.httpServer?.address();
     const port = typeof address === "object" && address ? address.port : 0;
     const profile = mkdtempSync(join(tmpdir(), "geokit-browser-"));
+    const child = spawn(
+      browser as string,
+      [
+        "--headless=new",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+        "--ignore-gpu-blocklist",
+        `--user-data-dir=${profile}`,
+        "--window-size=1000,700",
+        "--remote-debugging-port=0",
+        "--no-first-run",
+        `http://localhost:${port}/?selftest`,
+      ],
+      { stdio: "ignore" },
+    );
+    const exited = new Promise((r) => child.once("exit", r));
+    let page: Awaited<ReturnType<typeof evaluator>> | null = null;
     try {
-      const { stdout } = await promisify(execFile)(
-        browser as string,
-        [
-          "--headless=new",
-          "--use-angle=swiftshader",
-          "--enable-unsafe-swiftshader",
-          "--ignore-gpu-blocklist",
-          `--user-data-dir=${profile}`,
-          "--window-size=1000,700",
-          "--virtual-time-budget=20000",
-          "--dump-dom",
-          `http://localhost:${port}/?selftest`,
-        ],
-        { maxBuffer: 16 * 1024 * 1024, timeout: 100_000 },
-      );
-      const text = /<pre id="result"[^>]*>([^<]*)<\/pre>/.exec(stdout)?.[1];
+      const deadline = Date.now() + 100_000;
+      // the browser writes the port it chose into its profile
+      const portFile = join(profile, "DevToolsActivePort");
+      while (!existsSync(portFile) || readFileSync(portFile, "utf8").trim() === "") {
+        if (Date.now() > deadline) throw new Error("the browser opened no DevTools port");
+        await sleep(200);
+      }
+      const devtools = readFileSync(portFile, "utf8").split("\n")[0];
+      let target: { url: string; webSocketDebuggerUrl: string } | undefined;
+      while (!target) {
+        if (Date.now() > deadline) throw new Error("the browser opened no page");
+        const list = (await (await fetch(`http://127.0.0.1:${devtools}/json/list`)).json()) as {
+          type: string;
+          url: string;
+          webSocketDebuggerUrl: string;
+        }[];
+        target = list.find((t) => t.type === "page" && t.url.includes("selftest"));
+        if (!target) await sleep(200);
+      }
+      page = await evaluator(target.webSocketDebuggerUrl);
+      let text = "";
+      while (!text && Date.now() < deadline) {
+        await sleep(500);
+        text = String(
+          (await page.evaluate(
+            'document.body.dataset.done === "1" ? document.getElementById("result").textContent : ""',
+          )) ?? "",
+        );
+      }
       expect(text, "the page wrote no result").toBeTruthy();
-      const r = JSON.parse((text ?? "").replaceAll("&quot;", '"')) as Selftest;
+      const r = JSON.parse(text) as Selftest;
       expect(r.errors).toEqual([]);
       expect(r.failures).toEqual([]);
       expect(r.ok).toBe(true);
@@ -80,8 +147,11 @@ describe.skipIf(!browser)("the shaders in a browser", () => {
       expect(r.marked).toBeGreaterThan(0);
       expect(r.cameras).toBeGreaterThan(0);
     } finally {
+      page?.close();
+      child.kill();
+      await exited;
       await server.close();
-      rmSync(profile, { recursive: true, force: true });
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
   });
 });
