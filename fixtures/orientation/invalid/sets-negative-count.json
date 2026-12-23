@@ -1,0 +1,22 @@
+{
+  "shape": "sets",
+  "data": {
+    "version": 1,
+    "sets": [
+      {
+        "dipDirection": 91.41431627840745,
+        "dip": 81.34379176498268,
+        "count": -1,
+        "concentration": 633.9637856184277
+      },
+      {
+        "dipDirection": 91.41431627840745,
+        "dip": 81.34379176498268,
+        "count": 8,
+        "concentration": 633.9637856184277
+      }
+    ],
+    "assigned": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, -1],
+    "sampled": false
+  }
+}

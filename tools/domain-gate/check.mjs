@@ -1,5 +1,5 @@
 // Domain gate (ADR-0001 of the apps that use the kit): the kit names no
-// domain from either app. Every source file under packages/, crates/ and
+// domain from any app. Every source file under packages/, crates/ and
 // python/ is read, tests included, and any of the words below fails the gate. A word
 // added here is a decision; a word removed from here is one too.
 
@@ -32,6 +32,11 @@ export const FORBIDDEN = [
   "outcrops?",
   "photogrammetr\\w*",
   "colmap",
+  // the RightSlope apps' domain
+  "rightslope\\w*",
+  "joints?",
+  "scanlines?",
+  "berms?",
 ];
 
 const pattern = new RegExp(`\\b(${FORBIDDEN.join("|")})\\b`, "i");

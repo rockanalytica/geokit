@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.9.0 (2026-12-23)
+
+Orientation: the statistics of Attitudes, and the shapes that show them. The
+words are in GLOSSARY.md (Attitude, Pole, Orientation set, Stereonet). Nothing
+an app uses changed.
+
+### geokit-geo
+
+New, in `orientation`, on numpy alone:
+
+- `plane_normals`, `plane_attitudes`: Attitudes to normals and back.
+- `find_sets`: Orientation sets, their number found or given, with weights
+  and an angle beyond which an Attitude belongs to none. Poles are axes, so a
+  steep set across the net's edge is one set. Above 1,000 Attitudes the
+  search starts from a sample (`sampled`), and every one is still assigned.
+- `fisher_concentration`, and `sampling_weights` for what was measured along
+  a straight line.
+- `pole_density`: worked out on the sphere, so no projection changes it.
+- `OrientationSets` and `PoleDensity` cross to the page as JSON
+  (docs/orientation.md).
+
+### @geokit/viewer
+
+New:
+
+- `./stereonet`: `stereonetPoint` and its inverse `stereonetDirection`,
+  `polePoint`, `attitudeOfPole`, `greatCircle`, `stereonetNet`,
+  `densityContours`, on an equal-area or equal-angle net, which the app must
+  name; `parseOrientationSets`, `parsePoleDensity`.
+- `./rose`: `roseSectors` and `rosePetals`, for directions or axes.
+
+All give plain points on a disc of radius 1, for an app to draw.
+
 ## 0.8.0 (2026-12-21)
 
 Heights through geoid models. The words are in GLOSSARY.md (Ellipsoidal
