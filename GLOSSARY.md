@@ -158,6 +158,33 @@ _Avoid_: offset, shift, project origin, centre
 World coordinates less the Scene origin: what the GPU is given.
 _Avoid_: local coordinates (that is a Frame's), view coordinates
 
+## Orientation
+
+**Attitude**:
+How a plane lies: its dip direction (the azimuth of its steepest descent)
+and its dip below the horizontal, in degrees.
+_Avoid_: orientation (alone, for one plane), strike and dip (a way to write one)
+
+**Pole**:
+The line perpendicular to a plane, standing for its Attitude. It is an
+axis: a Pole and its opposite are the same.
+_Avoid_: normal (a vector, which has a sense)
+
+**Orientation set**:
+A group of similar Attitudes, named by its mean one. An Attitude far from
+every set belongs to none.
+_Avoid_: family, joint set, cluster
+
+**Facet**:
+A flat piece fitted to points of a surface: its Attitude, its centre, its
+outline in its own plane, and how far the points lie from it.
+_Avoid_: patch, plane (which has no edge), face (one triangle of a Mesh)
+
+**Stereonet**:
+A map of Attitudes on a disc, each a Pole or a great circle, in the lower
+hemisphere, by a projection that keeps either areas or angles.
+_Avoid_: stereogram, stereoplot
+
 ## Viewing
 
 **Viewer**:
