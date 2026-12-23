@@ -30,6 +30,30 @@ describe("parseCsv", () => {
     expect(parseCsv("x;d\n1;2", ",").decimal).toBe(",");
   });
 
+  it("keeps a quote within a cell as it is", () => {
+    const t = parseCsv('dip,note,dd\n10,2" wide,20\n30, "a, b" ,40\n50,30°15\'20",60');
+    expect(t.rows).toEqual([
+      ["10", '2" wide', "20"],
+      ["30", "a, b", "40"],
+      ["50", "30°15'20\"", "60"],
+    ]);
+  });
+
+  it("refuses a quote never closed, which would take in every row after it", () => {
+    const open = () => parseCsv('a,b\n1,2\n3,"x\n5,6\n');
+    expect(open).toThrow(Problem);
+    expect(open).toThrow("line 3");
+  });
+
+  it("finds the delimiter below blank lines", () => {
+    expect(parseCsv("\n  \r\ndip;dd\n1;2")).toMatchObject({
+      header: ["dip", "dd"],
+      rows: [["1", "2"]],
+      lines: [4],
+    });
+    expect(parseCsv("\tdip\n1\t2").delimiter).toBe("\t");
+  });
+
   it("reads an empty file as an empty table", () => {
     expect(parseCsv("")).toMatchObject({ header: [], rows: [] });
   });

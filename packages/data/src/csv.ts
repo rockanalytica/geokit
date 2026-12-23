@@ -2,6 +2,8 @@
 // the usual delimiters, a header row, numbers with either decimal mark. Cells
 // stay as they were typed, so what cannot be used can be shown as it is.
 
+import { Problem } from "./problem";
+
 export interface CsvTable {
   header: string[];
   /** Each row's cells as typed, trimmed. Blank rows are left out. */
@@ -13,14 +15,20 @@ export interface CsvTable {
   decimal: "." | ",";
 }
 
-/** The table in `text`; `decimal` where the person says which mark it is. */
+/**
+ * The table in `text`; `decimal` where the person says which mark it is. A
+ * quote counts only where it begins a cell: within one (2" wide) it is text.
+ * Throws the Problem `csv.open_quote`, with its `line`, for a quoted cell
+ * that never ends.
+ */
 export function parseCsv(text: string, decimal?: "." | ","): CsvTable {
   const body = text.replace(/^\ufeff/, "");
-  const delimiter = detectDelimiter(body.split(/\r?\n/, 1)[0] ?? "");
+  const delimiter = detectDelimiter(/^.*\S.*$/m.exec(body)?.[0] ?? "");
   const records: { cells: string[]; line: number }[] = [];
   let cells: string[] = [];
   let field = "";
   let quoted = false;
+  let opened = 1;
   let line = 1;
   let start = 1;
   const end = () => {
@@ -39,8 +47,10 @@ export function parseCsv(text: string, decimal?: "." | ","): CsvTable {
         field += '"';
         i++;
       } else quoted = false;
-    } else if (ch === '"') quoted = true;
-    else if (ch === delimiter) {
+    } else if (ch === '"' && field.trim() === "") {
+      quoted = true;
+      opened = line;
+    } else if (ch === delimiter) {
       cells.push(field.trim());
       field = "";
     } else if (newline) {
@@ -48,6 +58,10 @@ export function parseCsv(text: string, decimal?: "." | ","): CsvTable {
       start = line;
     } else if (ch !== "\r") field += ch;
   }
+  if (quoted)
+    throw new Problem("csv.open_quote", `the quote opened on line ${opened} is never closed`, {
+      line: opened,
+    });
   end();
   const header = records.shift()?.cells ?? [];
   const rows = records.map((r) => r.cells);
