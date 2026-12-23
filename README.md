@@ -283,7 +283,7 @@ textures. A function whose extra is not installed fails with the Problem
 Taking a Measurement, with the mouse and the keys left to the app:
 
 ```ts
-const line = new MeasureLine(host.frame);
+const line = new MeasureLine(undefined, host.frame);
 const measuring = new Measuring(line, () => write(measuring.measurement));
 
 const ray = host.ray(x, y, camera); // CSS px on the canvas
