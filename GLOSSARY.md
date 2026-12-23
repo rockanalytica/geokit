@@ -180,6 +180,11 @@ A flat piece fitted to points of a surface: its Attitude, its centre, its
 outline in its own plane, and how far the points lie from it.
 _Avoid_: patch, plane (which has no edge), face (one triangle of a Mesh)
 
+**Boundary loop**:
+A closed line along the edges only one triangle of a Mesh has: the outline
+of a sheet, or an opening in it.
+_Avoid_: border, contour, rim
+
 **Stereonet**:
 A map of Attitudes on a disc, each a Pole or a great circle, in the lower
 hemisphere, by a projection that keeps either areas or angles.

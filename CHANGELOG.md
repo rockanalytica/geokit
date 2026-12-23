@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.12.0 (2026-12-23)
+
+A new package, `@geokit/data`, for data on its way in and out. It depends on
+nothing: no React, no three.js. Nothing an app uses changed.
+
+### @geokit/data
+
+- `writeObj`, `writeStl`, `writeDxf`: Meshes as files. OBJ and DXF read back
+  exactly. STL holds float32, so an origin is taken off first and given back
+  with the file. DXF is 3DFACE, a layer to each Mesh.
+- `parseDxf`: the Meshes of a DXF file, by layer, from 3DFACE and polyface
+  entities.
+- `boundaryLoops`: a sheet's outline and its openings, each with its length.
+- `parseCsv`, `proposeAttitudeColumns`, `readAttitudes`: Attitudes from a
+  table with English, Portuguese or Spanish headers. The columns are
+  proposed for a person to confirm; a bare "azimuth" is not guessed at. Rows
+  that cannot be used come back with their line and why.
+- `Autosave`: when to save, around the app's own way of saving: after a
+  pause, one at a time, again after a failure, and stopped by a conflict
+  until the person decides.
+
 ## 0.11.0 (2026-12-23)
 
 Point clouds, Facets and lighter Meshes, in Python. Nothing an app uses
