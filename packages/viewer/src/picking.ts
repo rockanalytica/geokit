@@ -171,7 +171,7 @@ export const toClipPlane = (p: SectionPlane, into: Plane): Plane => {
  */
 export function hideWhatHasNoIds(
   scene: { children: readonly Object3D[] },
-  pickables: Iterable<Pickable>,
+  pickables: Iterable<Pick<Pickable, "object">>,
 ): () => void {
   const own = new Set<Object3D>();
   for (const p of pickables) own.add(p.object);

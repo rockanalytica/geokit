@@ -6,6 +6,7 @@ import {
   type Color,
   Group,
   type Mesh,
+  OrthographicCamera,
   PerspectiveCamera,
   type Plane,
   Scene,
@@ -337,5 +338,37 @@ describe("a host far from World zero", () => {
     // "behind" keeps what lies past northing 7 000 050: Scene y 60 is kept, y 40 is not
     expect(p?.distanceToPoint({ x: 10, y: 60, z: 0 } as never)).toBeGreaterThan(0);
     expect(p?.distanceToPoint({ x: 10, y: 40, z: 0 } as never)).toBeLessThan(0);
+  });
+});
+
+describe("the pointer and the World", () => {
+  const camera = new PerspectiveCamera(60, 2, 1, 100);
+  camera.position.set(0, -20, 0);
+  camera.up.set(0, 0, 1);
+  camera.lookAt(0, 0, 0);
+  const host = new LayerHost(fakeRenderer(), new Scene(), [500_000, 7_000_000, 0]);
+
+  it("gives where a place falls on the canvas, and the line back through it", () => {
+    const middle = host.screenOf([500_000, 7_000_000, 0], camera);
+    expect(middle?.[0]).toBeCloseTo(100);
+    expect(middle?.[1]).toBeCloseTo(50);
+    const p = [500_004, 7_000_003, 2] as const;
+    const at = host.screenOf([...p], camera);
+    if (!at) throw new Error("not on the canvas");
+    expect(at[0]).toBeGreaterThan(100);
+    expect(at[1]).toBeLessThan(50);
+    const ray = host.ray(at[0], at[1], camera);
+    const s = (p[1] - ray.origin[1]) / ray.direction[1];
+    for (const k of [0, 2] as const)
+      expect(ray.origin[k] + s * ray.direction[k]).toBeCloseTo(p[k], 4);
+  });
+
+  it("gives none behind a perspective camera, but does behind a parallel one", () => {
+    const behind: [number, number, number] = [500_000, 6_999_970, 0];
+    expect(host.screenOf(behind, camera)).toBeNull();
+    const flat = new OrthographicCamera(-10, 10, 5, -5);
+    flat.position.copy(camera.position);
+    flat.quaternion.copy(camera.quaternion);
+    expect(host.screenOf(behind, flat)?.[0]).toBeCloseTo(100);
   });
 });

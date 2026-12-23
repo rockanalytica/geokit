@@ -5,6 +5,20 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const SURFACE = [
+  "CoordinateBoxLayer",
+  "coordinateBox",
+  "FacetLayer",
+  "facetTriangles",
+  "parseFacets",
+  "Measuring",
+  "SNAP_RADIUS",
+  "lineSnaps",
+  "middleOfLine",
+  "nearestOnLine",
+  "nearestOnSegment",
+  "rayPlane",
+  "snap",
+  "thumbnail",
   "attitudeOfPole",
   "densityContours",
   "greatCircle",
@@ -173,7 +187,9 @@ describe("the public surface", () => {
     expect(Object.keys(pkg.exports).sort()).toEqual(
       [
         ".",
+        "./box",
         "./colormap",
+        "./facets",
         "./control",
         "./direction",
         "./frame",
@@ -191,6 +207,7 @@ describe("the public surface", () => {
         "./registration",
         "./rose",
         "./section",
+        "./snap",
         "./stereonet",
         "./value",
       ].sort(),

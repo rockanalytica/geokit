@@ -1,7 +1,8 @@
 // Measuring along a polyline of picked points: each leg's length and
 // direction, in the conventions of `direction.ts` (Z up, Y north, azimuth
 // clockwise from north, plunge below the horizontal, down positive), and the
-// total length. Pure maths, plus a small three.js object that draws the line.
+// total length. Pure maths, plus a small three.js object that draws the line,
+// and the steps of taking one with a pointer.
 
 import {
   BufferGeometry,
@@ -135,3 +136,82 @@ export class MeasureLine {
     }
   }
 }
+
+/**
+ * Taking a Measurement with a pointer, whatever the app's mouse and keys: the
+ * app says where the pointer is (`move`), and when a point is added, taken
+ * back, or the whole given up. Points are World coordinates, as a pick or a
+ * snap gives them.
+ */
+export class Measuring {
+  private readonly placed: Vec3[] = [];
+  private pointer: Vec3 | null = null;
+  private finished = false;
+
+  /** `onChange` is called after every change, to redraw and to write the numbers. */
+  constructor(
+    private readonly line: MeasureLine,
+    private readonly onChange: () => void = () => undefined,
+  ) {}
+
+  /** The points added so far. */
+  get points(): readonly Vec3[] {
+    return this.placed;
+  }
+
+  /** The line as drawn: through the points added, then to where the pointer is. */
+  get measurement(): Measurement {
+    return measure(this.shown());
+  }
+
+  /** The pointer is over `p`, or over nothing (null): a leg to it is shown, not added. A finished line has none. */
+  move(p: Vec3 | null) {
+    if (this.finished || same(p, this.pointer)) return;
+    this.pointer = p;
+    // before the first point there is no leg to show
+    if (this.placed.length > 0) this.changed();
+  }
+
+  /** Add a point: to a new line, once the last is finished. One where the last is adds nothing, as a double click's second would. */
+  add(p: Vec3) {
+    if (this.finished) this.placed.length = 0;
+    this.finished = false;
+    this.pointer = null;
+    if (!same(p, this.placed.at(-1) ?? null)) this.placed.push(p);
+    this.changed();
+  }
+
+  /** Take the last point back; a finished line is then gone on with. */
+  undo() {
+    this.finished = false;
+    if (this.placed.pop()) this.changed();
+  }
+
+  /** The Measurement through the points added, without the pointer; the line drawn stays until `cancel` or the next `add`. */
+  finish(): Measurement {
+    this.finished = true;
+    this.pointer = null;
+    this.changed();
+    return measure(this.placed);
+  }
+
+  /** Give it up, or put away a finished one: no points, nothing drawn. */
+  cancel() {
+    this.finished = false;
+    this.placed.length = 0;
+    this.pointer = null;
+    this.changed();
+  }
+
+  private shown(): Vec3[] {
+    return this.pointer && this.placed.length > 0 ? [...this.placed, this.pointer] : this.placed;
+  }
+
+  private changed() {
+    this.line.set(this.shown());
+    this.onChange();
+  }
+}
+
+const same = (a: Vec3 | null, b: Vec3 | null) =>
+  a === b || (a !== null && b !== null && a.every((v, i) => v === b[i]));

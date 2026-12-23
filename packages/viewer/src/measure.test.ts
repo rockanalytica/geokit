@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MeasureLine, measure, nearestVertex } from "./measure";
+import { MeasureLine, Measuring, measure, nearestVertex } from "./measure";
 import type { Vec3 } from "./types";
 
 describe("measure", () => {
@@ -88,5 +88,82 @@ describe("MeasureLine", () => {
     line.set([]);
     expect(line.object.visible).toBe(false);
     line.dispose();
+  });
+});
+
+describe("Measuring", () => {
+  const start = () => {
+    const line = new MeasureLine();
+    let changes = 0;
+    const m = new Measuring(line, () => changes++);
+    return { line, m, changes: () => changes };
+  };
+
+  it("shows a leg to the pointer, and keeps only what is added", () => {
+    const { line, m } = start();
+    m.move([9, 9, 9]);
+    expect(m.measurement.legs).toEqual([]);
+    m.add([0, 0, 0]);
+    m.move([3, 4, 0]);
+    expect(m.measurement.total).toBe(5);
+    expect(m.points).toHaveLength(1);
+    m.move(null);
+    expect(m.measurement.total).toBe(0);
+    m.add([0, 0, 2]);
+    m.move([0, 0, 7]);
+    expect(m.finish().total).toBe(2);
+    expect(line.object.visible).toBe(true);
+    m.cancel();
+    expect(m.points).toEqual([]);
+    expect(line.object.visible).toBe(false);
+  });
+
+  it("leaves a finished line as it is, until the next point starts another", () => {
+    const { m, changes } = start();
+    m.add([0, 0, 0]);
+    m.add([0, 0, 2]);
+    m.finish();
+    const before = changes();
+    m.move([0, 0, 7]);
+    expect(m.measurement.total).toBe(2);
+    expect(changes()).toBe(before);
+    m.add([5, 0, 0]);
+    expect(m.points).toEqual([[5, 0, 0]]);
+    m.move([5, 0, 1]);
+    expect(m.measurement.total).toBe(1);
+  });
+
+  it("goes on with a finished line once its last point is taken back", () => {
+    const { m } = start();
+    m.add([0, 0, 0]);
+    m.add([0, 0, 2]);
+    m.finish();
+    m.undo();
+    m.add([0, 0, 3]);
+    expect(m.measurement.total).toBe(3);
+  });
+
+  it("adds a double click's point once, and takes the last back", () => {
+    const { m } = start();
+    m.add([0, 0, 0]);
+    m.add([1, 0, 0]);
+    m.add([1, 0, 0]);
+    expect(m.points).toHaveLength(2);
+    m.undo();
+    expect(m.points).toEqual([[0, 0, 0]]);
+    m.undo();
+    m.undo();
+    expect(m.points).toEqual([]);
+  });
+
+  it("tells of a change only when there is one", () => {
+    const { m, changes } = start();
+    m.move([1, 1, 1]);
+    m.undo();
+    expect(changes()).toBe(0);
+    m.add([0, 0, 0]);
+    m.move([1, 1, 1]);
+    m.move([1, 1, 1]);
+    expect(changes()).toBe(2);
   });
 });

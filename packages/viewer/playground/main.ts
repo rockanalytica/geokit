@@ -12,6 +12,8 @@ import {
   AmbientLight,
   DirectionalLight,
   IcosahedronGeometry,
+  type Object3D,
+  OrthographicCamera,
   PerspectiveCamera,
   Scene,
   WebGLRenderer,
@@ -29,11 +31,14 @@ import {
   type CloudSource,
   type Colormap,
   ControlPointLayer,
+  CoordinateBoxLayer,
   CYCLE,
   chooseOrigin,
   clipBox,
   type DecodedImage,
   EMBER,
+  type Facet,
+  FacetLayer,
   type Frustum,
   FrustumLayer,
   ImageLayer,
@@ -41,19 +46,22 @@ import {
   LassoPath,
   LayerHost,
   legendModel,
+  lineSnaps,
   lonLat,
   MeasureLine,
+  Measuring,
   MeshLayer,
-  measure,
   type PickHit,
   type PlacedPoint,
   PointCloudLayer,
   type Registration,
   readImageInWorker,
   type SectionSpec,
+  sectionDirection,
   sectionPosition,
   sectionSpec,
   simplifyPath,
+  snap,
   startImageWorker,
   type ValueView,
   type Vec2,
@@ -262,6 +270,52 @@ const ARROWS = 200;
 const controlView = (highlight: number | null) => ({ exaggeration: ARROWS, highlight });
 const controlPoints = host.add(new ControlPointLayer(controlRing(), controlView(null), host.frame));
 
+/** Four Facets, 16 m across, dipping four ways above the front of the scene. */
+function dippingFacets(): Facet[] {
+  return [0, 90, 180, 270].map((dipDirection, i) => {
+    const centre = at(-30 + i * 24, -95, 25);
+    const down = sectionDirection(dipDirection, 35);
+    const along = sectionDirection(dipDirection + 90, 0);
+    const corner = (a: number, b: number): Vec3 => [
+      centre[0] + a * along[0] + b * down[0],
+      centre[1] + a * along[1] + b * down[1],
+      centre[2] + a * along[2] + b * down[2],
+    ];
+    // an arrowhead pointing down the dip: an outline that is not convex
+    const outline = [corner(-8, -8), corner(0, -3), corner(8, -8), corner(0, 8)];
+    return { dipDirection, dip: 35, centre, outline, count: 100, rms: 0.01 };
+  });
+}
+const facetView = (highlight: number | null) => ({
+  colour: [
+    [0, 114, 178],
+    [230, 159, 0],
+    [0, 158, 115],
+    [204, 121, 167],
+  ] as [number, number, number][],
+  opacity: 0.6,
+  highlight,
+});
+const facets = dippingFacets();
+const facetLayer = host.add(new FacetLayer(facets, facetView(null), host.frame));
+
+const EVERYTHING = { min: at(-115, -140, -50), max: at(80, 90, 62) };
+const box = host.add(new CoordinateBoxLayer(host.frame));
+
+/** The box's values, written over the picture where they fall. */
+function writeBox() {
+  const shown = box.values.flatMap((v) => {
+    const p = host.screenOf(v.at, camera);
+    if (!p) return [];
+    const e = document.createElement("span");
+    e.textContent = v.value.toFixed(v.decimals);
+    e.style.left = `${p[0]}px`;
+    e.style.top = `${p[1]}px`;
+    return [e];
+  });
+  $("box").replaceChildren(...shown);
+}
+
 // ---- Images ------------------------------------------------------------------
 
 /** Whether the next frame draws: set by whatever changes the scene. */
@@ -403,7 +457,27 @@ let rootPositions: Float32Array | null = null;
 // ---- Controls ---------------------------------------------------------------
 
 let colormap: Colormap = EMBER;
-const picked: Vec3[] = [];
+const measuring = new Measuring(line, () => {
+  const { legs, total } = measuring.measurement;
+  $("status").textContent = `line ${total.toFixed(1)} m in ${legs.length} legs`;
+  needsDraw = true;
+});
+
+/** Where the cursor is on the data: a corner, side or middle of a Facet if near one, else the pick itself. */
+function placeAt(x: number, y: number): Vec3 | null {
+  const ray = host.ray(x, y, camera);
+  const near = snap(
+    facets.flatMap((f) => [
+      { kind: "centre" as const, point: f.centre },
+      ...f.outline.flatMap((p, i) =>
+        lineSnaps([p, f.outline[(i + 1) % f.outline.length] as Vec3], ray),
+      ),
+    ]),
+    [x, y],
+    (p) => host.screenOf(p, camera),
+  );
+  return near?.point ?? where(host.pickAt(x, y, camera));
+}
 
 /** The selftest's second look: by class, blended half way, class 5 dimmed. */
 let byClass = false;
@@ -454,6 +528,7 @@ function refresh() {
   );
   needsDraw = true;
 }
+$("showBox").addEventListener("input", refresh);
 for (const id of ["keep", "azimuth", "plunge", "position"])
   $(id).addEventListener("input", refresh);
 $("map").addEventListener("input", () => {
@@ -470,6 +545,10 @@ function describe(hit: PickHit | null): string {
   if (t.kind === "element" && hit.layer === frusta) return `camera ${t.index}`;
   if (t.kind === "element" && hit.layer === controlPoints)
     return `control point ${t.index} (arrows ×${ARROWS})`;
+  if (t.kind === "element" && hit.layer === facetLayer) {
+    const f = facets[t.index];
+    return `facet ${t.index}, dip direction ${f?.dipDirection}, dip ${f?.dip}`;
+  }
   if (t.kind === "element")
     return `block ${t.index} at ${(blockLayer.block(t.index)?.centre ?? []).join(", ")}`;
   if (t.kind === "image")
@@ -502,15 +581,17 @@ renderer.domElement.addEventListener("click", (e) => {
       hit?.layer === controlPoints && hit.target.kind === "element" ? hit.target.index : null,
     ),
   );
+  facetLayer.apply(
+    facetView(hit?.layer === facetLayer && hit.target.kind === "element" ? hit.target.index : null),
+  );
   needsDraw = true;
-  const p = where(hit);
-  if (p && e.shiftKey) {
-    picked.push(p);
-    line.set(picked);
-    const m = measure(picked);
-    $("status").textContent += `\nline ${m.total.toFixed(1)} m in ${m.legs.length} legs`;
-    needsDraw = true;
-  }
+  const p = e.shiftKey ? placeAt(e.clientX - rect.left, e.clientY - rect.top) : null;
+  if (p) measuring.add(p);
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") measuring.cancel();
+  if (e.key === "Backspace") measuring.undo();
 });
 
 /** Mark the root node's points inside a loop of screen points. */
@@ -543,6 +624,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   if (drawing || e.buttons !== 0 || e.timeStamp < readoutDue) return;
   readoutDue = e.timeStamp + 80;
   const p = where(host.pickAt(e.offsetX, e.offsetY, camera));
+  if (e.shiftKey) measuring.move(placeAt(e.offsetX, e.offsetY));
   const ll = p && readout.toLonLat(p);
   $("lonlat").textContent = ll
     ? `lat ${ll[1].toFixed(6)}°  lon ${ll[0].toFixed(6)}°  ${readout.datum}`
@@ -577,6 +659,8 @@ function frame() {
   if (needsDraw) {
     needsDraw = false;
     cloud.apply(cloudView(), camera, renderer.domElement.clientHeight);
+    box.apply({ bounds: $<HTMLInputElement>("showBox").checked ? EVERYTHING : null }, camera);
+    writeBox();
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
@@ -587,7 +671,106 @@ refresh();
 requestAnimationFrame(frame);
 $("status").textContent = "ready";
 
+/** The layers as they are, looking north-west and down, as a small picture. */
+const picture = () =>
+  host.thumbnail({
+    width: 240,
+    height: 150,
+    direction: sectionDirection(330, 25),
+    bounds: EVERYTHING,
+    without: [box],
+  });
+$("take").addEventListener("click", () => {
+  const p = picture();
+  const canvas = $<HTMLCanvasElement>("thumbnail");
+  if (p) canvas.getContext("2d")?.putImageData(new ImageData(p.rgba, p.width), 0, 0);
+});
+
 // ---- The self-test ------------------------------------------------------------
+
+/** The canvas's pixels as they are after `render`. */
+function canvasPixels(render: () => void): Uint8Array {
+  const gl = renderer.getContext();
+  render();
+  const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+  gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  return px;
+}
+
+/** Whether a part of a layer changes any pixel, with all else in the scene hidden. */
+function drawsAlone(layer: Object3D, part: Object3D): boolean {
+  const others = [...scene.children.filter((o) => o !== layer), ...layer.children].filter(
+    (o) => o !== part && o.visible,
+  );
+  for (const o of others) o.visible = false;
+  const px = canvasPixels(() => renderer.render(scene, camera));
+  for (const o of others) o.visible = true;
+  for (let i = 4; i < px.length; i += 4)
+    if (px[i] !== px[0] || px[i + 1] !== px[1] || px[i + 2] !== px[2]) return true;
+  return false;
+}
+
+/** What is wrong with a thumbnail: its framing, its empty ground, or its colours against the screen's. */
+function thumbnailFailures(): string[] {
+  const out: string[] = [];
+  const p = picture();
+  if (!p) return ["the thumbnail is empty"];
+  const alpha = (x: number, y: number) => p.rgba[(y * p.width + x) * 4 + 3] ?? 0;
+  const any = (n: number, a: (i: number) => number) =>
+    Array.from({ length: n }, (_, i) => a(i)).some((v) => v > 0);
+  const columns = Array.from({ length: p.width }, (_, x) => any(p.height, (y) => alpha(x, y)));
+  const rows = Array.from({ length: p.height }, (_, y) => any(p.width, (x) => alpha(x, y)));
+  // 4% on each side of the way that fills it, to a pixel or two
+  const side = Math.min(columns.indexOf(true) / p.width, rows.indexOf(true) / p.height);
+  if (Math.abs(side - 0.04) > 0.015) out.push(`the thumbnail's margin is ${side.toFixed(3)}`);
+  if (alpha(0, 0) !== 0) out.push("the thumbnail's corner is not empty");
+
+  // a lit Mesh (three.js's material) and a Facet (the kit's shader), each
+  // alone, are the same colours as on the screen
+  const flat = new OrthographicCamera(-15, 15, 15, -15, 0, 400);
+  for (const [layer, middle] of [
+    [mesh, at(20, 20, 25)],
+    [facetLayer, facets[0]?.centre ?? at(0, 0, 0)],
+  ] as const) {
+    flat.position.set(...host.toScene([middle[0], middle[1], middle[2] + 200]));
+    flat.lookAt(...host.toScene(middle));
+    if (layer === facetLayer) facetLayer.apply({ ...facetView(null), opacity: 1 });
+    if (layer === mesh) mesh.apply({ colour: "#4aa3df", opacity: 1, mode: "smooth" });
+    const others = scene.children.filter(
+      (o) => o !== layer.object && o.visible && !(o as { isLight?: boolean }).isLight,
+    );
+    for (const o of others) o.visible = false;
+    const screen = canvasPixels(() => renderer.render(scene, flat));
+    for (const o of others) o.visible = true;
+    const small = host.thumbnail({
+      width: 101,
+      height: 101,
+      direction: [0, 0, -1],
+      bounds: { min: at(-60, -140, -50), max: at(80, 90, 62) },
+      without: host.layers.filter((l) => l !== layer),
+    });
+    const gl = renderer.getContext();
+    const mid =
+      (Math.floor(gl.drawingBufferHeight / 2) * gl.drawingBufferWidth +
+        Math.floor(gl.drawingBufferWidth / 2)) *
+      4;
+    if (layer === mesh) {
+      const c = (50 * 101 + 50) * 4;
+      const [a, b] = [screen.slice(mid, mid + 3), small?.rgba.slice(c, c + 3)];
+      if (!b || a.some((v, i) => Math.abs(v - (b[i] ?? 0)) > 6))
+        out.push(`the thumbnail's Mesh is ${b?.join(",")}, the screen's ${a.join(",")}`);
+    } else {
+      // Facet 0 as given: [0, 114, 178]
+      const px = small?.rgba ?? new Uint8ClampedArray();
+      let same = 0;
+      for (let i = 0; i < px.length; i += 4)
+        if (px[i + 3] === 255 && px[i] === 0 && px[i + 1] === 114 && px[i + 2] === 178) same++;
+      if (same === 0) out.push("the thumbnail's Facet is not in the colour it was given");
+    }
+  }
+  if (renderer.getRenderTarget() !== null) out.push("the thumbnail left its target bound");
+  return out;
+}
 
 /**
  * What a headless browser can check of the shaders: the programs linked with
@@ -614,8 +797,8 @@ async function selftest() {
     meshHits.placed = 0;
     const w = renderer.domElement.clientWidth;
     const h = renderer.domElement.clientHeight;
-    for (let y = 4; y < h; y += Math.max(4, Math.floor(h / 40))) {
-      for (let x = 4; x < w; x += Math.max(4, Math.floor(w / 60))) {
+    for (let y = 4; y < h; y += Math.max(4, Math.floor(h / 28))) {
+      for (let x = 4; x < w; x += Math.max(4, Math.floor(w / 42))) {
         const hit = host.pickAt(x, y, camera);
         const k = hit ? hit.target.kind : "none";
         kinds.set(k, (kinds.get(k) ?? 0) + 1);
@@ -658,11 +841,17 @@ async function selftest() {
   needsDraw = true;
   await new Promise((r) => setTimeout(r, 300));
   const cameras = sweep().element ?? 0;
+  // the box: drawn over the clear colour, and valued on its three axes
+  const failures: string[] = [];
+  if (new Set(box.values.map((v) => v.axis)).size !== 3)
+    failures.push("the Coordinate box has no value on some axis");
+  if (box.object.children.some((o) => !drawsAlone(box.object, o)))
+    failures.push("a part of the Coordinate box draws nothing");
+  failures.push(...thumbnailFailures());
   const gl = renderer.getContext();
   const programs = renderer.info.programs?.length ?? 0;
   const glError = gl.getError();
-  const failures: string[] = [];
-  const named = [cloud, mesh, blockLayer, frusta, standing, draped, flat];
+  const named = [cloud, mesh, blockLayer, frusta, facetLayer, standing, draped, flat];
   if (!flat) failures.push("the flat Image was not read");
   for (const name of named.flatMap((l) => (l ? [l.object.name] : [])))
     if (!openLayers.includes(name)) failures.push(`the open sweep hit no ${name}`);
@@ -691,4 +880,9 @@ async function selftest() {
   });
   document.body.dataset.done = "1";
 }
-if (new URLSearchParams(location.search).has("selftest")) void selftest();
+if (new URLSearchParams(location.search).has("selftest"))
+  selftest().catch((e: unknown) => {
+    // said at once, rather than waited for until the test gives up
+    $("result").textContent = JSON.stringify({ ok: false, failures: [String(e)], errors });
+    document.body.dataset.done = "1";
+  });

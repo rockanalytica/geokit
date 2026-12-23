@@ -1,13 +1,15 @@
 {
   "name": "@geokit/viewer",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./box": "./src/layers/box.ts",
     "./colormap": "./src/colormap.ts",
     "./control": "./src/layers/control.ts",
     "./direction": "./src/direction.ts",
+    "./facets": "./src/layers/facets.ts",
     "./frame": "./src/frame.ts",
     "./frusta": "./src/layers/frusta.ts",
     "./host": "./src/host.ts",
@@ -23,6 +25,7 @@
     "./registration": "./src/registration.ts",
     "./rose": "./src/rose.ts",
     "./section": "./src/section.ts",
+    "./snap": "./src/snap.ts",
     "./stereonet": "./src/stereonet.ts",
     "./value": "./src/layers/value.ts"
   },

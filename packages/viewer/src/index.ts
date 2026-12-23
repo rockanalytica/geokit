@@ -1,5 +1,5 @@
 // three.js layers the apps share: a point cloud, a mesh, blocks, camera
-// frusta, control points, Images, the value shader they colour through, GPU picking,
+// frusta, control points, Facets, a Coordinate box, Images, the value shader they colour through, GPU picking,
 // section planes, a layer host that ties them together, a legend, a
 // measurement, a lasso, the Registrations Python fits, reading Images, and the
 // shapes of a Stereonet and a rose diagram. Framework-free, and named for no
@@ -8,7 +8,8 @@
 // This file is the whole public surface (`index.test.ts` pins it). The
 // package's subpaths — `./value`, `./picking`, `./section`, `./direction`,
 // `./host`, `./legend`, `./measure`, `./colormap`, `./frusta`, `./lasso`, `./control`,
-// `./registration`, `./image`, `./image-layer`, `./stereonet`, `./rose` — are views of the same
+// `./registration`, `./image`, `./image-layer`, `./stereonet`,
+// `./rose`, `./box`, `./facets`, `./snap` — are views of the same
 // names, never more. `./image.worker` is a Worker's entry, with no names.
 
 export const PACKAGE = "@geokit/viewer" as const;
@@ -69,6 +70,13 @@ export {
 } from "./lasso";
 export { BlockLayer, type BlockSource } from "./layers/blocks";
 export {
+  type BoxValue,
+  type CoordinateBoxDrawing,
+  CoordinateBoxLayer,
+  type CoordinateBoxView,
+  coordinateBox,
+} from "./layers/box";
+export {
   blendColour,
   type ChoosableNode,
   type CloudColour,
@@ -91,6 +99,13 @@ export {
   SHAPE,
   shapeOf,
 } from "./layers/control";
+export {
+  type Facet,
+  FacetLayer,
+  type FacetView,
+  facetTriangles,
+  parseFacets,
+} from "./layers/facets";
 export {
   FRUSTUM_LINE_VERTICES,
   type Frustum,
@@ -166,7 +181,14 @@ export {
   type Tick,
 } from "./legend";
 export { type CrsDefinition, type LonLat, lonLat } from "./lonlat";
-export { type Leg, MeasureLine, type Measurement, measure, nearestVertex } from "./measure";
+export {
+  type Leg,
+  MeasureLine,
+  type Measurement,
+  Measuring,
+  measure,
+  nearestVertex,
+} from "./measure";
 export {
   applyClip,
   CLIP_FRAG,
@@ -183,6 +205,7 @@ export {
   type PickIds,
   type PickMaterialOptions,
   type PickPass,
+  type PickRay,
   type PickTarget,
   pickMaterial,
   toClipPlane,
@@ -220,6 +243,17 @@ export {
   sectionUp,
 } from "./section";
 export {
+  lineSnaps,
+  middleOfLine,
+  nearestOnLine,
+  nearestOnSegment,
+  rayPlane,
+  SNAP_RADIUS,
+  type SnapKind,
+  type SnapPlace,
+  snap,
+} from "./snap";
+export {
   attitudeOfPole,
   densityContours,
   greatCircle,
@@ -234,4 +268,5 @@ export {
   stereonetNet,
   stereonetPoint,
 } from "./stereonet";
+export { type Thumbnail, type ThumbnailOptions, thumbnail } from "./thumbnail";
 export type { Bounds, SectionPlane, Vec3 } from "./types";
