@@ -146,6 +146,7 @@ export class MeasureLine {
 export class Measuring {
   private readonly placed: Vec3[] = [];
   private pointer: Vec3 | null = null;
+  private finished = false;
 
   /** `onChange` is called after every change, to redraw and to write the numbers. */
   constructor(
@@ -163,28 +164,32 @@ export class Measuring {
     return measure(this.shown());
   }
 
-  /** The pointer is over `p`, or over nothing (null): a leg to it is shown, not added. */
+  /** The pointer is over `p`, or over nothing (null): a leg to it is shown, not added. A finished line has none. */
   move(p: Vec3 | null) {
-    if (same(p, this.pointer)) return;
+    if (this.finished || same(p, this.pointer)) return;
     this.pointer = p;
     // before the first point there is no leg to show
     if (this.placed.length > 0) this.changed();
   }
 
-  /** Add a point. One where the last is adds nothing, as a double click's second would. */
+  /** Add a point: to a new line, once the last is finished. One where the last is adds nothing, as a double click's second would. */
   add(p: Vec3) {
+    if (this.finished) this.placed.length = 0;
+    this.finished = false;
     this.pointer = null;
     if (!same(p, this.placed.at(-1) ?? null)) this.placed.push(p);
     this.changed();
   }
 
-  /** Take the last point back. */
+  /** Take the last point back; a finished line is then gone on with. */
   undo() {
+    this.finished = false;
     if (this.placed.pop()) this.changed();
   }
 
-  /** The Measurement through the points added, without the pointer; the line drawn stays until `cancel`. */
+  /** The Measurement through the points added, without the pointer; the line drawn stays until `cancel` or the next `add`. */
   finish(): Measurement {
+    this.finished = true;
     this.pointer = null;
     this.changed();
     return measure(this.placed);
@@ -192,6 +197,7 @@ export class Measuring {
 
   /** Give it up, or put away a finished one: no points, nothing drawn. */
   cancel() {
+    this.finished = false;
     this.placed.length = 0;
     this.pointer = null;
     this.changed();

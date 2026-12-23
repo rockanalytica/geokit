@@ -227,12 +227,10 @@ def find_sets(
         centres = centres[np.argsort(-size, kind="stable")]
 
     if count is None:
-        centres = centres[:max_sets]
-        if len(centres):
-            size = np.bincount(_nearest(normals, centres)[0], minlength=len(centres))
-            centres = centres[size >= min_count]
-        # onto the mean of what each gathered, once
+        centres = _large_enough(normals, centres[:max_sets], max_angle, min_count)
+        # onto the mean of what each gathered, once; which may leave some out of its reach
         centres = _means(normals, w, centres, max_angle)
+        centres = _large_enough(normals, centres, max_angle, min_count)
     else:
         centres = _k_means(normals, w, _spread(normals, centres[:count], count))
 
@@ -400,6 +398,18 @@ def _assign(axes: np.ndarray, centres: np.ndarray, max_angle: float | None) -> n
     if max_angle is not None:
         nearest = np.where(cos < np.cos(np.radians(max_angle)), -1, nearest)
     return nearest
+
+
+def _large_enough(
+    axes: np.ndarray, centres: np.ndarray, max_angle: float | None, min_count: int
+) -> np.ndarray:
+    """The centres that ``min_count`` axes or more go to."""
+    while len(centres):
+        size = np.bincount(_assign(axes, centres, max_angle) + 1, minlength=len(centres) + 1)[1:]
+        if (size >= min_count).all():
+            break
+        centres = centres[size >= min_count]
+    return centres
 
 
 def _means(
