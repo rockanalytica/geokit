@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { permitted, violations } from "./check.mjs";
+import { permitted, readTree, violations } from "./check.mjs";
 
 test("plain permissive identifiers pass", () => {
   assert.equal(permitted("MIT"), true);
@@ -84,4 +84,9 @@ test("a Python distribution's licence: the expression, else a one-line License f
     bad.map((d) => d.name),
     ["b"],
   );
+});
+
+test("the tree covers the workspace's projects, not the root package alone", () => {
+  // three is declared by projects under packages/, never by the root
+  assert.ok(readTree().some((p) => p.id.startsWith("three@")));
 });
