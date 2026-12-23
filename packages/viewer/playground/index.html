@@ -49,6 +49,18 @@
         white-space: pre-wrap;
         color: var(--gk-fg-muted, #9aa0b6);
       }
+      #box span {
+        position: fixed;
+        transform: translate(-50%, -50%);
+        font-size: 11px;
+        pointer-events: none;
+        /* over the viewer, which is dark in either theme */
+        color: #c9cbd6;
+      }
+      #thumbnail {
+        width: 240px;
+        height: 150px;
+      }
       #result {
         display: none;
       }
@@ -56,9 +68,10 @@
   </head>
   <body>
     <div id="view"></div>
+    <div id="box"></div>
     <div id="panel">
       <strong>geokit viewer</strong>
-      <span>Click to pick. Shift-click adds a measuring point.</span>
+      <span>Click to pick. Shift-click measures; Backspace takes a point back, Esc ends.</span>
       <span>
         <span>Section</span>
         <select id="keep">
@@ -82,6 +95,9 @@
           <option value="Cycle">Cycle</option>
         </select>
       </span>
+      <span><input id="showBox" type="checkbox" checked /> <span>Coordinate box</span></span>
+      <button id="take" type="button">Take a thumbnail</button>
+      <canvas id="thumbnail" width="240" height="150"></canvas>
       <pre id="status">starting</pre>
       <pre id="lonlat" aria-live="off" title="Longitude and latitude under the cursor">—</pre>
     </div>
