@@ -55,7 +55,7 @@ const named = (codes: Map<number, string>) =>
 /**
  * The Meshes of a DXF file, one to a layer that has any, its name the
  * layer's; corners in one place are one vertex. None for a file with no
- * faces. Throws the Problem `dxf.invalid` for a vertex that is not a place.
+ * faces. Throws the Problem `dxf.invalid` for a corner that is not a place.
  */
 export function parseDxf(text: string): NamedMesh[] {
   const lines = text.split(/\r?\n/);
@@ -79,6 +79,13 @@ export function parseDxf(text: string): NamedMesh[] {
     return { codes, end: pair };
   };
   const num = (codes: Map<number, string>, code: number) => Number(codes.get(code) ?? "NaN");
+  /** An entity's corner `k`, from 0. */
+  const place = (codes: Map<number, string>, k: number) => {
+    const p = [num(codes, 10 + k), num(codes, 20 + k), num(codes, 30 + k)] as const;
+    if (!p.every(Number.isFinite))
+      throw new Problem("dxf.invalid", "a vertex of the DXF file is not three numbers");
+    return p;
+  };
 
   let pair = next();
   while (pair) {
@@ -91,11 +98,9 @@ export function parseDxf(text: string): NamedMesh[] {
       const bucket = bucketFor(byLayer, named(codes));
       const ids: number[] = [];
       for (let k = 0; k < 4; k++) {
-        const x = num(codes, 10 + k);
-        const y = num(codes, 20 + k);
-        const z = num(codes, 30 + k);
-        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) break;
-        ids.push(cornerId(bucket, x, y, z));
+        // some programs leave the fourth out of a triangle
+        if (k === 3 && ![13, 23, 33].some((code) => codes.has(code))) break;
+        ids.push(cornerId(bucket, ...place(codes, k)));
       }
       addFace(bucket, ids);
       pair = end;
@@ -112,10 +117,7 @@ export function parseDxf(text: string): NamedMesh[] {
         pair = v.end;
         const flag = num(v.codes, 70);
         if (flag & 64) {
-          const p = [num(v.codes, 10), num(v.codes, 20), num(v.codes, 30)] as const;
-          if (!p.every(Number.isFinite))
-            throw new Problem("dxf.invalid", "a vertex of the DXF file is not three numbers");
-          own.push(cornerId(bucket, ...p));
+          own.push(cornerId(bucket, ...place(v.codes, 0)));
         } else if (flag & 128) {
           const ids: number[] = [];
           for (const code of [71, 72, 73, 74]) {

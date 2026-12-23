@@ -53,6 +53,15 @@ describe("parseDxf", () => {
     expect(parseDxf("")).toEqual([]);
   });
 
+  it("refuses a face whose corner is not a place, but not one of three corners", () => {
+    const three = face("a", [0, 0, 0], [1, 0, 0], [1, 1, 0]);
+    expect(parseDxf(file(...three))[0]?.faces).toHaveLength(3);
+    const comma = three.map((v, i) => (i === 5 ? "0,5" : v));
+    expect(() => parseDxf(file(...comma))).toThrow(Problem);
+    expect(() => parseDxf(file(...three, "13", "x", "23", 0, "33", 0))).toThrow(Problem);
+    expect(() => parseDxf(file(...face("a", [0, 0, 0], [1, 0, 0])))).toThrow(Problem);
+  });
+
   it("refuses a vertex that is not a place, which would move every face after it", () => {
     const text = file("0", "POLYLINE", "8", "a", "70", "64", ...vertex(192, "10", "x"));
     expect(() => parseDxf(text)).toThrow(Problem);
