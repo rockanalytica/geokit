@@ -143,6 +143,28 @@ describe("Autosave", () => {
     expect(saver.status.state).toBe("saved");
   });
 
+  it.each([new Error("offline"), new SaveStopped("conflict"), { retry: ["doc"] }])(
+    "leaves the project before behind, however its last save ends: %s",
+    async (end) => {
+      const { saver, sends } = start((n) => (n === 1 ? end : undefined), 1000);
+      saver.mark("doc", "opened");
+      await pass(600);
+      saver.pause();
+      saver.resume(true);
+      await pass(60_000);
+      expect(sends).toHaveLength(1);
+      expect(saver.status).toMatchObject({
+        state: "saved",
+        pending: [],
+        error: null,
+        retryAt: null,
+      });
+      saver.mark("map", "opened");
+      await pass(2000);
+      expect(sends.map((s) => s.parts)).toEqual([["doc"], ["map"]]);
+    },
+  );
+
   it("saves at once when asked, after the save in course", async () => {
     const { saver, sends } = start(undefined, 1000);
     saver.mark("map", "opened");

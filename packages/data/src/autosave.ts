@@ -66,6 +66,8 @@ export class Autosave<Kind extends string> {
   private inflight: Promise<boolean> | null = null;
   private paused = 0;
   private stopped = false;
+  /** Counts the discards: a save begun before one is of the project before. */
+  private project = 0;
   private now: Omit<SaveStatus, "pending"> = {
     state: "saved",
     savedAt: null,
@@ -113,10 +115,11 @@ export class Autosave<Kind extends string> {
     this.disarm();
   }
 
-  /** `discard` drops what was waiting: it belonged to the project before. */
+  /** `discard` drops what was waiting, and what comes of the save in course: they belonged to the project before. */
   resume(discard = false) {
     this.paused = Math.max(0, this.paused - 1);
     if (discard) {
+      this.project++;
       this.changed.clear();
       this.since.clear();
       this.now = { ...this.now, retryAt: null, failures: 0, error: null };
@@ -191,9 +194,11 @@ export class Autosave<Kind extends string> {
   }
 
   private async sent(batch: ReadonlySet<string>, leaving: boolean): Promise<boolean> {
+    const { project } = this;
     try {
       const { retry = [], retryIn = RETRY_IN } =
         (await this.options.send(batch, { leaving })) ?? {};
+      if (project !== this.project) return true;
       this.now = { ...this.now, failures: 0, error: null, savedAt: Date.now() };
       if (retry.length > 0) {
         for (const p of retry) this.changed.add(p);
@@ -201,6 +206,7 @@ export class Autosave<Kind extends string> {
       }
       return true;
     } catch (error) {
+      if (project !== this.project) return false;
       for (const p of batch) this.changed.add(p);
       this.now = { ...this.now, error };
       if (error instanceof SaveStopped) {
