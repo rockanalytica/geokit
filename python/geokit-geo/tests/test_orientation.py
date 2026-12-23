@@ -85,6 +85,15 @@ def test_too_few_to_be_a_set():
     assert r.sets == () and r.assigned == (-1, -1)
 
 
+def test_no_set_is_too_small_once_the_far_ones_are_left_out():
+    for seed in range(20):
+        rng = np.random.default_rng(seed)
+        scattered = np.column_stack([rng.uniform(0, 360, 60), rng.uniform(0, 90, 60)])
+        r = find_sets(scattered, max_angle=5)
+        assert all(s.count >= 3 for s in r.sets)
+        assert sum(s.count for s in r.sets) == sum(i >= 0 for i in r.assigned)
+
+
 def test_more_sets_asked_for_than_there_are_attitudes():
     # vertical planes facing opposite ways are one plane
     with pytest.raises(Problem) as e:
