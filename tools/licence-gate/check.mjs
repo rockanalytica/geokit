@@ -2,7 +2,8 @@
 // Every package in the lockfile — all workspace projects, dev and production —
 // must carry a licence expression whose every required part is on the
 // allowlist, unless the exact name@version is pinned in exceptions.json with a
-// reason. Reads `pnpm licenses list --json`, which covers the whole tree.
+// reason. Reads `pnpm -r licenses list --json`: without -r, pnpm 12.7 and later
+// list the root package alone.
 
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -16,7 +17,7 @@ const exceptions = JSON.parse(readFileSync(resolve(here, "exceptions.json"), "ut
 
 /** @returns {Array<{id: string, licence: string, paths: string[], homepage: string}>} */
 export function readTree() {
-  const json = execSync("pnpm licenses list --json", {
+  const json = execSync("pnpm -r licenses list --json", {
     cwd: root,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
