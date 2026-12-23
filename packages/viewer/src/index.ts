@@ -1,13 +1,14 @@
 // three.js layers the apps share: a point cloud, a mesh, blocks, camera
 // frusta, control points, Images, the value shader they colour through, GPU picking,
 // section planes, a layer host that ties them together, a legend, a
-// measurement, a lasso, the Registrations Python fits, and reading Images. Framework-free, and named
-// for no app's domain. The Viewer that draws them is each app's own.
+// measurement, a lasso, the Registrations Python fits, reading Images, and the
+// shapes of a Stereonet and a rose diagram. Framework-free, and named for no
+// app's domain. The Viewer that draws them is each app's own.
 //
 // This file is the whole public surface (`index.test.ts` pins it). The
 // package's subpaths — `./value`, `./picking`, `./section`, `./direction`,
 // `./host`, `./legend`, `./measure`, `./colormap`, `./frusta`, `./lasso`, `./control`,
-// `./registration`, `./image`, `./image-layer` — are views of the same
+// `./registration`, `./image`, `./image-layer`, `./stereonet`, `./rose` — are views of the same
 // names, never more. `./image.worker` is a Worker's entry, with no names.
 
 export const PACKAGE = "@geokit/viewer" as const;
@@ -197,6 +198,7 @@ export {
   type RegistrationPoint,
   type RegistrationUse,
 } from "./registration";
+export { type RoseSector, rosePetals, roseSectors } from "./rose";
 export {
   atPosition,
   boxPlanes,
@@ -217,4 +219,19 @@ export {
   sectionSpec,
   sectionUp,
 } from "./section";
+export {
+  attitudeOfPole,
+  densityContours,
+  greatCircle,
+  type OrientationSet,
+  type OrientationSets,
+  type PoleDensity,
+  parseOrientationSets,
+  parsePoleDensity,
+  polePoint,
+  type StereonetProjection,
+  stereonetDirection,
+  stereonetNet,
+  stereonetPoint,
+} from "./stereonet";
 export type { Bounds, SectionPlane, Vec3 } from "./types";

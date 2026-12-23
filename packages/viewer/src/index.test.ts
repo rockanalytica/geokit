@@ -5,6 +5,17 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const SURFACE = [
+  "attitudeOfPole",
+  "densityContours",
+  "greatCircle",
+  "parseOrientationSets",
+  "parsePoleDensity",
+  "polePoint",
+  "stereonetDirection",
+  "stereonetNet",
+  "stereonetPoint",
+  "rosePetals",
+  "roseSectors",
   "BAND_PIXELS",
   "IMAGE_CEILING",
   "startImageWorker",
@@ -178,7 +189,9 @@ describe("the public surface", () => {
         "./measure",
         "./picking",
         "./registration",
+        "./rose",
         "./section",
+        "./stereonet",
         "./value",
       ].sort(),
     );

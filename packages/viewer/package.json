@@ -21,7 +21,9 @@
     "./measure": "./src/measure.ts",
     "./picking": "./src/picking.ts",
     "./registration": "./src/registration.ts",
+    "./rose": "./src/rose.ts",
     "./section": "./src/section.ts",
+    "./stereonet": "./src/stereonet.ts",
     "./value": "./src/layers/value.ts"
   },
   "files": [
