@@ -92,6 +92,30 @@ describe("boundaryLoops", () => {
     expect(loops.reduce((n, l) => n + l.length, 0)).toBeCloseTo(3 + 3 * Math.SQRT2);
   });
 
+  it("gives such a line whole, wherever its edges come in the file", () => {
+    // three strips bound along (0, 0)–(3, 0), three squares each
+    const vertices: number[] = [];
+    const faces: number[] = [];
+    const row = (y: number, z: number) =>
+      [0, 1, 2, 3].map((x) => vertices.push(x, y, z) / 3 - 1) as [number, number, number, number];
+    const spine = row(0, 0);
+    for (const edge of [row(1, 0), row(-1, 0), row(0, 1)])
+      for (const i of [0, 1, 2] as const) {
+        const [a, b, c, d] = [spine[i], spine[i + 1], edge[i + 1], edge[i]] as number[];
+        faces.push(...([a, b, c, a, c, d] as number[]));
+      }
+    const turned = Array.from({ length: faces.length / 3 }, (_, t) =>
+      faces.slice(t * 3, t * 3 + 3),
+    );
+    for (const f of [faces, turned.reverse().flat()]) {
+      const mesh = { vertices: Float64Array.from(vertices), faces: Uint32Array.from(f) };
+      expect(boundaryLoops(mesh).map((l) => [l.length, l.closed])).toEqual([
+        [10, true],
+        [5, false],
+      ]);
+    }
+  });
+
   it("walks a long outline in a moment", () => {
     const from = performance.now();
     expect(lengths(sheet(300))).toEqual([1200]);

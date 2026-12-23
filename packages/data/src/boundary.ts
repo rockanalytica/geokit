@@ -53,6 +53,13 @@ export function boundaryLoops(mesh: MeshData, precision = 6): BoundaryLoop[] {
     push(leaving, e[0], e);
     push(arriving, e[1], e);
   }
+  // an open line's ends have an odd number of edges: begun from anywhere else,
+  // the line would come out in pieces. Those it leaves by come first.
+  const spare = (c: number) => (leaving.get(c)?.length ?? 0) - (arriving.get(c)?.length ?? 0);
+  const ends = [...new Set(edges.flat())]
+    .filter((c) => spare(c) % 2 !== 0)
+    .sort((a, b) => spare(b) - spare(a));
+
   const used = new Set<[number, number]>();
   const step = (from: number): number | null => {
     for (const at of [leaving.get(from), arriving.get(from)]) {
@@ -75,7 +82,7 @@ export function boundaryLoops(mesh: MeshData, precision = 6): BoundaryLoop[] {
     }
     loops.push({ points, length: lengthOf(points, closed), closed });
   };
-  for (const [start] of edges) {
+  for (const start of [...ends, ...edges.map((e) => e[0])]) {
     const path = [start];
     const where = new Map([[start, 0]]);
     for (;;) {
