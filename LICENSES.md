@@ -36,8 +36,14 @@ code, which an app that ships them carries too:
 - numpy: OpenBLAS (BSD-3-Clause), and on some platforms libgfortran (GPL-3
   with the GCC Runtime Library Exception, which allows this use).
 
-Two exceptions are pinned in `exceptions.json`, each on the maintainer's
-yes: certifi, the root certificates pyproj needs to download PROJ grids
+Its extras add, only where an app asks for them:
+
+- `clouds`: SciPy (BSD-3-Clause; its wheels carry OpenBLAS and GCC's
+  runtime libraries, as numpy's do), laspy (BSD-2-Clause) and lazrs (MIT).
+- `meshes`: pyfqmr (MIT).
+
+Three exceptions are pinned in `exceptions.json`, each on the maintainer's
+yes: SciPy, whose metadata holds its licence's text and no SPDX identifier; certifi, the root certificates pyproj needs to download PROJ grids
 (MPL-2.0, data only, never modified), and colorama, which pytest needs on
 Windows for tests only (BSD-3-Clause, though its metadata names no SPDX
 identifier).

@@ -116,3 +116,6 @@ jobs:
           key: proj-grids-us_nga_egm96_15
       - if: needs.changes.outputs.code == 'true'
         run: uv run --project python/geokit-geo --frozen pytest python/geokit-geo
+      # and again with every extra: above, the package must do without them
+      - if: needs.changes.outputs.code == 'true'
+        run: uv run --project python/geokit-geo --frozen --all-extras pytest python/geokit-geo

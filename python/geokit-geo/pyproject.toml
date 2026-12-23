@@ -1,11 +1,17 @@
 [project]
 name = "geokit-geo"
-version = "0.10.0"
-description = "Georeferencing for RockAnalytica's apps: coordinate reference systems, reprojection and local East-North-Up frames"
+version = "0.11.0"
+description = "Geoscience for RockAnalytica's apps: coordinate reference systems, reprojection, Registrations, orientation statistics, point clouds and Facets"
 authors = [{ name = "RockAnalytica" }]
 license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.26", "pyproj>=3.6"]
+
+[project.optional-dependencies]
+# LAS and LAZ files, normals and Facets
+clouds = ["laspy>=2.5", "lazrs>=0.6", "scipy>=1.12"]
+# Mesh simplification
+meshes = ["pyfqmr>=0.3"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]

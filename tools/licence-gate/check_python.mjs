@@ -1,6 +1,6 @@
 // Licence gate for the Python package (LICENSES.md): every distribution uv
-// installs for `python/geokit-geo` from its lockfile, the development group
-// included, must carry a licence expression whose every required part is on
+// installs for `python/geokit-geo` from its lockfile, the extras and the
+// development group included, must carry a licence expression whose every required part is on
 // the allowlist, unless the exact name@version is pinned in exceptions.json
 // under "python" with a reason. The kit's own package is not judged. Where uv
 // is not installed the gate says so and passes.
@@ -55,7 +55,19 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     json = execFileSync(
       "uv",
-      ["run", "--project", project, "--frozen", "--quiet", "python", "-X", "utf8", "-c", READ],
+      [
+        "run",
+        "--project",
+        project,
+        "--frozen",
+        "--all-extras",
+        "--quiet",
+        "python",
+        "-X",
+        "utf8",
+        "-c",
+        READ,
+      ],
       { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] },
     );
   } catch (e) {
