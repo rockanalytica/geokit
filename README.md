@@ -11,12 +11,12 @@ app's own code by RockAnalytica, its copyright holder, under the kit's
 licence; each file brought in is listed in
 [docs/provenance.md](docs/provenance.md).
 
-| Part                                 | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/ui` (`@geokit/ui`)         | `tokens.css`: the design tokens, light and dark, as Tailwind 4 theme variables, with brand slots (`--gk-brand-*`) each app fills; `cn()` for class names.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `packages/viewer` (`@geokit/viewer`) | three.js layers, framework-free: a COPC-style Point Cloud under a point budget (pickable to one point), a Mesh with its crossing under a Section, instanced Blocks, the shared value shader (colormap LUTs, filters, class masks, missing values), and the layer host, which owns the pick pass and the Section (planes, bands, clip boxes) for an app's own Viewer. Control points with their residual arrows, and the Registrations Python fits, read and applied. Facets, and a Coordinate box with its round values. Also colormaps, legends, snapping, measurement, thumbnails, and the shapes of a Stereonet and a rose diagram. The Viewer that draws them stays in each app. |
-| `python/geokit-geo` (`geokit_geo`)   | Georeferencing's numerical side (ADR 0001): coordinate reference systems named by text, reprojection that keeps every height to its vertical datum, local East-North-Up frames, a suggested UTM zone, CRS search and `.prj` WKT, on pyproj; and Registrations: 3D and 2D similarity and 2D affine fits, robust or not, and several Frames fitted together through Link points. Also the statistics of Attitudes: Orientation sets, concentration, sampling-bias weights and Pole density. An app's engine imports it in its Own Environment.                                                                                                                                         |
-| `crates/geokit-env`                  | The desktop core's Environment manager, with no Tauri dependency: the Environment list with a default, finding what the computer offers, the programs it may start (a Python in an Environment, questions to WSL), installing, verifying, repairing and uninstalling an app's own Environment from its `Recipe` with uv (natively, or in WSL with no root), the processes it starts (each ended with its whole tree), and the **GPU Lease**. Errors are a `Problem` with a code.                                                                                                                                                                                                     |
+| Part                                 | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/ui` (`@geokit/ui`)         | `tokens.css`: the design tokens, light and dark, as Tailwind 4 theme variables, with brand slots (`--gk-brand-*`) each app fills; `cn()` for class names.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `packages/viewer` (`@geokit/viewer`) | three.js layers, framework-free: a COPC-style Point Cloud under a point budget (pickable to one point), a Mesh with its crossing under a Section, instanced Blocks, the shared value shader (colormap LUTs, filters, class masks, missing values), and the layer host, which owns the pick pass and the Section (planes, bands, clip boxes) for an app's own Viewer. Control points with their residual arrows, and the Registrations Python fits, read and applied. Facets, and a Coordinate box with its round values. Also colormaps, legends, snapping, measurement, thumbnails, and the shapes of a Stereonet and a rose diagram. The Viewer that draws them stays in each app.               |
+| `python/geokit-geo` (`geokit_geo`)   | Georeferencing's numerical side (ADR 0001): coordinate reference systems named by text, reprojection that keeps every height to its vertical datum, local East-North-Up frames, a suggested UTM zone, CRS search and `.prj` WKT, on pyproj; and Registrations: 3D and 2D similarity and 2D affine fits, robust or not, and several Frames fitted together through Link points. Also the statistics of Attitudes: Orientation sets, concentration, sampling-bias weights and Pole density. With the extra `clouds`: LAS and LAZ files, thinned as they are read, normals, and Facets fitted or grown from a seed; with `meshes`: lighter Meshes. An app's engine imports it in its Own Environment. |
+| `crates/geokit-env`                  | The desktop core's Environment manager, with no Tauri dependency: the Environment list with a default, finding what the computer offers, the programs it may start (a Python in an Environment, questions to WSL), installing, verifying, repairing and uninstalling an app's own Environment from its `Recipe` with uv (natively, or in WSL with no root), the processes it starts (each ended with its whole tree), and the **GPU Lease**. Errors are a `Problem` with a code.                                                                                                                                                                                                                   |
 
 ## Using it
 
@@ -25,13 +25,13 @@ app's bundler compiles them.
 
 ```jsonc
 // package.json
-"@geokit/ui": "github:rockanalytica/geokit#v0.10.0&path:packages/ui",
-"@geokit/viewer": "github:rockanalytica/geokit#v0.10.0&path:packages/viewer"
+"@geokit/ui": "github:rockanalytica/geokit#v0.11.0&path:packages/ui",
+"@geokit/viewer": "github:rockanalytica/geokit#v0.11.0&path:packages/viewer"
 ```
 
 ```toml
 # Cargo.toml
-geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.10.0" }
+geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.11.0" }
 ```
 
 ### Brand slots
@@ -168,12 +168,12 @@ rather than show a wrong number. A shift to WGS 84 in the CRS's text
 ### Georeferencing in Python
 
 Each release on GitHub has the `geokit_geo` wheel attached
-(`geokit_geo-0.10.0-py3-none-any.whl`): an Own Environment's Recipe installs
+(`geokit_geo-0.11.0-py3-none-any.whl`): an Own Environment's Recipe installs
 that file. For development, a git dependency on the tag works too:
 
 ```toml
 # an app engine's pyproject.toml
-geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.10.0", subdirectory = "python/geokit-geo" }
+geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.11.0", subdirectory = "python/geokit-geo" }
 ```
 
 ```python
@@ -259,8 +259,24 @@ const [x, y] = polePoint(dipDirection, dip, "equal-area"); // on a disc of radiu
 const lines = densityContours(parsePoleDensity(json), 4, "equal-area"); // 4 times an even spread
 ```
 
-A Facet fitted to a surface crosses likewise (docs/facets.md): `parseFacets`
-and `FacetLayer` in `@geokit/viewer/facets`.
+Facets, with the extra `clouds` (`geokit-geo[clouds]`: SciPy, laspy, lazrs):
+
+```python
+from geokit_geo import estimate_normals, facets_to_json, grow_facet, point_noise, read_las
+
+cloud = read_las("survey.laz", max_points=2_000_000)  # float64; one measured point kept per cell
+normals, planarity = estimate_normals(cloud.points)
+facet, used = grow_facet(
+    cloud.points, seed_xyz, radius=1.0, max_distance=3 * point_noise(cloud.points), normals=normals
+)
+for_the_page = facets_to_json([facet])  # mark `used` in `skip` to keep them from the next
+```
+
+They cross to the page as JSON (docs/facets.md): `parseFacets` and
+`FacetLayer` in `@geokit/viewer/facets`. `simplify_mesh`, with the extra
+`meshes` (pyfqmr), makes a Mesh lighter: its shape alone, without colours or
+textures. A function whose extra is not installed fails with the Problem
+`extra.missing`, which names it.
 
 Taking a Measurement, with the mouse and the keys left to the app:
 
