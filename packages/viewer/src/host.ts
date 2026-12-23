@@ -16,9 +16,11 @@ import {
   Raycaster,
   type Scene,
   Vector2,
+  Vector3,
   WebGLRenderTarget,
 } from "three";
 import { planeToScene, pointToScene, pointToWorld, type SceneFrame } from "./frame";
+import type { Vec2 } from "./lasso";
 import {
   decodePick,
   hideWhatHasNoIds,
@@ -31,6 +33,7 @@ import {
 } from "./picking";
 import { Problem } from "./problem";
 import type { SectionSpec } from "./section";
+import { type Thumbnail, type ThumbnailOptions, thumbnail } from "./thumbnail";
 import type { SectionPlane, Vec3 } from "./types";
 
 /** What a layer gives the host. Everything beyond the object, `apply` and `dispose` is optional. */
@@ -260,6 +263,39 @@ export class LayerHost {
       else camera.clearViewOffset();
       camera.updateProjectionMatrix();
     }
+  }
+
+  /**
+   * A small picture of the layers as they are drawn now, under the Section,
+   * without `without` (a Coordinate box, say) or anything else in the scene
+   * but its lights; null when nothing shows. A Point Cloud is drawn with the
+   * nodes a Viewport last chose.
+   */
+  thumbnail(options: ThumbnailOptions & { without?: readonly Layer[] }): Thumbnail | null {
+    const shown = this.members.filter((l) => !options.without?.includes(l));
+    const show = hideWhatHasNoIds(this.scene, shown);
+    try {
+      return thumbnail(this.renderer, this.scene, this.frame.origin, options);
+    } finally {
+      show();
+    }
+  }
+
+  /** The line under (x, y), CSS px from the top left of the canvas, World coordinates. */
+  ray(x: number, y: number, camera: PerspectiveCamera | OrthographicCamera): PickRay {
+    this.renderer.getSize(this.size);
+    return this.rayAt(x, y, this.size.x, this.size.y, camera);
+  }
+
+  /** Where a place, World coordinates, falls on the canvas, CSS px from its top left; null behind the camera. */
+  screenOf(p: Vec3, camera: PerspectiveCamera | OrthographicCamera): Vec2 | null {
+    this.renderer.getSize(this.size);
+    camera.updateMatrixWorld();
+    const at = new Vector3(...this.toScene(p)).applyMatrix4(camera.matrixWorldInverse);
+    // a parallel camera has nothing behind it: it may stand among the data
+    if ((camera as PerspectiveCamera).isPerspectiveCamera && at.z >= 0) return null;
+    at.applyMatrix4(camera.projectionMatrix);
+    return [((at.x + 1) / 2) * this.size.x, ((1 - at.y) / 2) * this.size.y];
   }
 
   /** The line through (x, y), CSS px, World coordinates: from the camera as it is before a pick narrows it. */
