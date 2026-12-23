@@ -291,6 +291,20 @@ A line of points through the scene whose legs' lengths and directions
 (azimuth and plunge, Z up, Y north) are read out. Not kept.
 _Avoid_: ruler, tape
 
+**Snap**:
+The cursor landing on a place of the data near it — a vertex, a line's end,
+middle or nearest place, a centre — instead of where its pixel falls.
+_Avoid_: magnet, lock
+
+**Coordinate box**:
+The box round a scene, its far sides ruled at round World coordinates, with
+the values along its outer edges.
+_Avoid_: axes, grid, bounding box (which is only the extent)
+
+**Thumbnail**:
+A small picture of a scene on an empty ground, framed round what is drawn.
+_Avoid_: preview, screenshot
+
 ## The kit itself
 
 **Brand slot**:

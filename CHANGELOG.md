@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.10.0 (2026-12-23)
+
+Tools for an app's Viewer. The words are in GLOSSARY.md (Coordinate box,
+Facet, Snap, Thumbnail). Nothing an app uses changed.
+
+### @geokit/viewer
+
+New:
+
+- `./box`: `CoordinateBoxLayer`, the far sides of a box ruled at round World
+  coordinates. It draws the lines and gives where each value goes (`values`),
+  with the decimals its step needs; the app writes them. A Section does not
+  cut it.
+- `./facets`: `FacetLayer` draws and picks Facets, coloured each or alike,
+  one highlighted, and only where a Section's plane crosses them under
+  `setCut`. `parseFacets` reads them from Python (docs/facets.md).
+- `./snap`: `snap` chooses the place nearest the cursor on the screen, a
+  line giving way to its own ends and middle; `lineSnaps`, `nearestOnLine`,
+  `nearestOnSegment`, `middleOfLine`, `rayPlane`.
+- `Measuring`: the steps of taking a Measurement with a pointer, whatever
+  the app's mouse and keys.
+- `LayerHost.ray` and `LayerHost.screenOf`: the line under a pixel, and
+  where a World place falls on the canvas.
+- `LayerHost.thumbnail`, and `thumbnail` for a scene without a host: a small
+  picture looking the way the app says, framed round what is drawn, on an
+  empty ground.
+
 ## 0.9.0 (2026-12-23)
 
 Orientation: the statistics of Attitudes, and the shapes that show them. The
