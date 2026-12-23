@@ -43,16 +43,16 @@ mechanics and web-service code.
 
 Branch `feat/orientation`.
 
-| Part | Where | Source |
-| --- | --- | --- |
-| Attitude to and from normal and Pole | `geokit_geo/orientation.py` | RightSlope3D `geometry/orientation.py` |
-| Orientation sets: number found or given, cone for outliers, weights | same | RightSlope3D `mapping/families.py` |
-| Fisher concentration, weighted | same | RightSlope `analysis/stereonet.py` |
-| Sampling-bias (Terzaghi) weights from the direction of a survey line | same | RightSlope `terzaghi_weights` |
-| Density on the sphere | same | New |
-| Stereonet: projection and its inverse, great circles, net, contours | `viewer/src/stereonet.ts` | RightSlope `lib/projection.ts`, `buildGrid`; contours new |
-| Rose diagram: bins and their shapes | `viewer/src/rose.ts` | New |
-| JSON shape and fixtures | `docs/orientation.md`, `fixtures/orientation/` | New |
+| Part                                                                 | Where                                          | Source                                                    |
+| -------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------- |
+| Attitude to and from normal and Pole                                 | `geokit_geo/orientation.py`                    | RightSlope3D `geometry/orientation.py`                    |
+| Orientation sets: number found or given, cone for outliers, weights  | same                                           | RightSlope3D `mapping/families.py`                        |
+| Fisher concentration, weighted                                       | same                                           | RightSlope `analysis/stereonet.py`                        |
+| Sampling-bias (Terzaghi) weights from the direction of a survey line | same                                           | RightSlope `terzaghi_weights`                             |
+| Density on the sphere                                                | same                                           | New                                                       |
+| Stereonet: projection and its inverse, great circles, net, contours  | `viewer/src/stereonet.ts`                      | RightSlope `lib/projection.ts`, `buildGrid`; contours new |
+| Rose diagram: bins and their shapes                                  | `viewer/src/rose.ts`                           | New                                                       |
+| JSON shape and fixtures                                              | `docs/orientation.md`, `fixtures/orientation/` | New                                                       |
 
 - Poles are axes throughout: a steep set across the rim is one set.
 - The search starts from at most 1,000 Attitudes, drawn with a fixed seed,
@@ -76,13 +76,13 @@ in under 5 s.
 
 Branch `feat/viewer-tools`.
 
-| Part | Where | Source |
-| --- | --- | --- |
-| Coordinate box | `viewer/src/layers/box.ts` | GeoScape `coordinateBox.ts` |
-| Facet layer: fill and outline, pickable | `viewer/src/layers/facets.ts` | New |
-| Snapping | `viewer/src/snap.ts` | GeoScape `snap.ts` |
-| Measuring: add, preview, snap, cancel | `viewer/src/measure.ts` | New, on what is there |
-| Thumbnail | `viewer/src/thumbnail.ts` | RightSlope3D `captureThumbnail`, `thumbCamera` |
+| Part                                    | Where                         | Source                                         |
+| --------------------------------------- | ----------------------------- | ---------------------------------------------- |
+| Coordinate box                          | `viewer/src/layers/box.ts`    | GeoScape `coordinateBox.ts`                    |
+| Facet layer: fill and outline, pickable | `viewer/src/layers/facets.ts` | New                                            |
+| Snapping                                | `viewer/src/snap.ts`          | GeoScape `snap.ts`                             |
+| Measuring: add, preview, snap, cancel   | `viewer/src/measure.ts`       | New, on what is there                          |
+| Thumbnail                               | `viewer/src/thumbnail.ts`     | RightSlope3D `captureThumbnail`, `thumbCamera` |
 
 - The box takes World bounds and the Scene frame, as every layer does. It
   returns label positions; the app writes the text and gives the number
@@ -104,12 +104,12 @@ and every new object frees its GPU resources.
 
 Branch `feat/point-clouds`.
 
-| Part | Where | Source |
-| --- | --- | --- |
-| LAS/LAZ reader, thinning optional | `geokit_geo/clouds.py` | RightSlope3D `_read_las_decimated` |
-| Normals, planarity, noise, point spacing | same | RightSlope3D `estimate_normals`, `noise_floor`, `point_spacing` |
-| Fit a Facet; grow one from a seed | `geokit_geo/facets.py` | New (decision 2) |
-| Mesh simplification | `geokit_geo/meshes.py` | New, on pyfqmr |
+| Part                                     | Where                  | Source                                                          |
+| ---------------------------------------- | ---------------------- | --------------------------------------------------------------- |
+| LAS/LAZ reader, thinning optional        | `geokit_geo/clouds.py` | RightSlope3D `_read_las_decimated`                              |
+| Normals, planarity, noise, point spacing | same                   | RightSlope3D `estimate_normals`, `noise_floor`, `point_spacing` |
+| Fit a Facet; grow one from a seed        | `geokit_geo/facets.py` | New (decision 2)                                                |
+| Mesh simplification                      | `geokit_geo/meshes.py` | New, on pyfqmr                                                  |
 
 - The reader gives float64 World coordinates, colour, intensity,
   classification and the file's CRS as text, or none.
@@ -137,13 +137,13 @@ target; and the package passes its tests with and without extras.
 
 Branch `feat/data-package`.
 
-| Part | Where | Source |
-| --- | --- | --- |
-| Write OBJ, STL, DXF | `data/src/meshFiles.ts` | New |
-| Read DXF meshes | `data/src/dxf.ts` | GeoScape `dxf.ts` |
-| Boundary loops | `data/src/boundary.ts` | GeoScape `mesh.ts` (welding, open edges); loops new |
+| Part                        | Where                       | Source                                                    |
+| --------------------------- | --------------------------- | --------------------------------------------------------- |
+| Write OBJ, STL, DXF         | `data/src/meshFiles.ts`     | New                                                       |
+| Read DXF meshes             | `data/src/dxf.ts`           | GeoScape `dxf.ts`                                         |
+| Boundary loops              | `data/src/boundary.ts`      | GeoScape `mesh.ts` (welding, open edges); loops new       |
 | Orientation tables from CSV | `data/src/attitudeTable.ts` | GeoScape `csv.ts`; column names from both RightSlope apps |
-| Autosave scheduler | `data/src/autosave.ts` | RightSlope3D `autosave.js` and its 11 tests |
+| Autosave scheduler          | `data/src/autosave.ts`      | RightSlope3D `autosave.js` and its 11 tests               |
 
 - DXF is written as 3DFACE, a layer per mesh. RightSlope3D writes edge
   lines, which GeoScape's reader ignores.
