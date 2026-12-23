@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.11.0 (2026-12-23)
+
+Point clouds, Facets and lighter Meshes, in Python. Nothing an app uses
+changed: what is new needs an extra, and without it the package installs
+and imports as before.
+
+### geokit-geo
+
+New, with the extra `clouds` (SciPy, laspy, lazrs):
+
+- `read_las`: a LAS or LAZ file as float64 World coordinates, with its
+  colours, intensity, classification and CRS where it has them. With
+  `max_points` it is thinned as it is read, keeping one measured point for
+  each cell, the same ones whatever the chunk size. 20 million points
+  thinned at a peak of 480 MB, against 1.6 GB for all of them.
+- `estimate_normals`, `point_noise`, `point_spacing`.
+- `fit_facet`: the plane most of the points lie on, with as many as half
+  astray. `grow_facet`: the Facet around a place on the surface, and which
+  points it took.
+
+New, with the extra `meshes` (pyfqmr):
+
+- `simplify_mesh`: fewer triangles for nearly the same shape. Colours and
+  textures are not kept.
+
+New, on nothing more: `Facet`, `facets_to_json`, `facets_from_json`, the
+shape `FacetLayer` draws (docs/facets.md). A function whose extra is missing
+fails with the Problem `extra.missing`.
+
+### The gates
+
+SciPy 1.18.1 is pinned in the licence gate: BSD-3-Clause, though its metadata
+does not say so in a form the gate reads. The gate and the Python checks run
+with every extra installed.
+
 ## 0.10.0 (2026-12-23)
 
 Tools for an app's Viewer. The words are in GLOSSARY.md (Coordinate box,

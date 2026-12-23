@@ -4,6 +4,7 @@
   "cargo": {},
   "python": {
     "certifi@2026.11.20": "MPL-2.0. Root CA certificates, data only: pyproj needs it to download PROJ grids over HTTPS and cannot go without it. Never modified; MPL-2.0 is file-level copyleft, so the kit's own code is not touched by it. Maintainer's yes, 2026-12-20.",
-    "colorama@0.4.6": "BSD-3-Clause by its LICENSE file; its metadata gives only the classifier 'BSD License'. Needed by pytest on Windows, for tests only, never shipped. Maintainer's yes, 2026-12-20."
+    "colorama@0.4.6": "BSD-3-Clause by its LICENSE file; its metadata gives only the classifier 'BSD License'. Needed by pytest on Windows, for tests only, never shipped. Maintainer's yes, 2026-12-20.",
+    "scipy@1.18.1": "BSD-3-Clause; its metadata holds the whole licence text rather than an identifier. Its wheels carry OpenBLAS (BSD-3-Clause) and GCC's runtime libraries (GPL-3.0 with the GCC Runtime Library Exception, which lets them be shipped with anything). Needed by the clouds extra. Maintainer's yes, 2026-12-23."
   }
 }
