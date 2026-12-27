@@ -6,7 +6,7 @@
 // one argument, never as code. What the app installs is its own `Recipe`;
 // nothing here names a package.
 
-use crate::envs::{word, Environment, Machine, Python};
+use crate::envs::{dotted_version, word, Environment, Machine, Python};
 use crate::problem::Problem;
 use std::collections::HashMap;
 
@@ -60,7 +60,10 @@ pub struct Shipped {
 /// What an app installs in an Environment of its own.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Recipe {
-    /// The Environment's folder, in the app's data folder (a word, not starting with a dot).
+    /// The Environment's folder, in the app's data folder, and what tells it
+    /// from the app's other Environments: a word of at most 64 lowercase
+    /// characters, not starting or ending with a dot, not ending in a dash and
+    /// a dotted version (`x-1.2`), no Windows device name, and not `python`.
     pub name: String,
     /// The app's own folder in WSL, under `~/.local/share` (a word, not starting with a dot).
     pub app: String,
@@ -297,9 +300,31 @@ fn version_ok(v: &str) -> Result<(), Problem> {
 }
 
 /// A folder's name: a word that is not `.` or `..` or hidden, so a folder
-/// named by it can be removed without removing anything else.
+/// named by it can be removed without removing anything else. Windows drops a
+/// final dot (`a.` is `a`) and reads `nul`, `com1.x` and the like as devices.
 fn folder_ok(s: &str) -> bool {
-    !s.is_empty() && word(s) && !s.starts_with('.')
+    let stem = s.split('.').next().unwrap_or(s).to_ascii_lowercase();
+    let port = stem.len() == 4
+        && (stem.starts_with("com") || stem.starts_with("lpt"))
+        && stem.ends_with(|c: char| c.is_ascii_digit());
+    !s.is_empty()
+        && s.len() <= 64
+        && word(s)
+        && !s.starts_with('.')
+        && !s.ends_with('.')
+        && !port
+        && !matches!(stem.as_str(), "con" | "prn" | "aux" | "nul")
+}
+
+/// A Recipe's name: a folder's name that no other Recipe's can turn out to be.
+/// `x-1.2` would be replaced by an install of `x` (a folder per version),
+/// Windows and macOS do not tell `A` from `a`, and in WSL `python` beside the
+/// Environments holds the Pythons they all run on.
+fn name_ok(s: &str) -> bool {
+    folder_ok(s)
+        && !s.bytes().any(|b| b.is_ascii_uppercase())
+        && s != "python"
+        && !s.rsplit_once('-').is_some_and(|(_, v)| dotted_version(v))
 }
 
 impl Recipe {
@@ -307,7 +332,7 @@ impl Recipe {
     pub fn problem(&self) -> Option<Problem> {
         let bad =
             |code: &str, english: &str, v: &str| Some(Problem::new(code, english).with("value", v));
-        if !folder_ok(&self.name) {
+        if !name_ok(&self.name) {
             return bad(
                 "recipe.name",
                 "That is not an Environment's folder name.",
@@ -566,6 +591,49 @@ pub(crate) mod tests {
         let mut r = recipe();
         r.name = "a b".into();
         assert_eq!(r.problem().unwrap().code, "recipe.name");
+    }
+
+    #[test]
+    fn a_name_that_is_not_one_safe_folder_of_its_own_is_refused() {
+        let long = "a".repeat(65);
+        let bad = [
+            "",
+            ".",
+            "..",
+            "../x",
+            "a/b",
+            r"a\b",
+            r"C:\x",
+            "con",
+            "nul.txt",
+            "com1",
+            "lpt9.d",
+            "engine.",
+            "Engine",
+            "python",
+            "tools-3.12",
+            "Zoë",
+            "a b",
+            &long,
+        ];
+        for name in bad {
+            let r = Recipe {
+                name: name.into(),
+                ..recipe()
+            };
+            assert_eq!(
+                r.problem().map(|p| p.code).as_deref(),
+                Some("recipe.name"),
+                "{name}"
+            );
+        }
+        for name in ["engine", "geo-tools_2", "console", "com10", &long[1..]] {
+            let r = Recipe {
+                name: name.into(),
+                ..recipe()
+            };
+            assert_eq!(r.problem(), None, "{name}");
+        }
     }
 
     #[test]

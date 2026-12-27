@@ -4,11 +4,26 @@
 
 A new Python package, `geokit-engine` (`geokit_engine`): the host of an
 Engine, a process that answers an app's requests over its stdin and stdout
-and opens no port; and, in `geokit-env`, what starts one. Nothing an app uses
-changed.
+and opens no port; and, in `geokit-env`, what starts one. An app may now have
+several Own Environments, one per Recipe.
 
 ### geokit-env
 
+- `install::install` replaces only the Own Environment the same Recipe made on
+  that machine, not every own one. `Environments` gains `add_of_recipe` and
+  `of_recipe`, and `Kept::recipe()` says which Recipe made an entry, from its
+  folder; a list written before is read as it is. Entries are written with a
+  `recipe` field. `add_own` is as it was.
+- `install::install_apart` and `Environments::add_apart` record an Environment
+  without making it the default, and removing the default does not hand it to
+  one recorded so. The list names those Recipes in `apart`.
+- An app built on an earlier version reads the new list, but its next install
+  takes the other Recipes' Own Environments off it (their folders stay).
+- A `Recipe`'s `name` is now refused when it has a capital letter, ends with a
+  dot, is over 64 characters, is a Windows device name or is `python`; `app`
+  likewise for the dot, the length and the device names. A `name` ending in a
+  dash and a dotted version (`x-1.2`) is refused too: installing `x` replaces
+  the list entry of a folder named so.
 - `engine`: starts an Engine as a tree of its own and talks to it over its
   pipes: a deadline for the start and for every call, progress, cancel, a
   note when it ends by itself, a polite shutdown and then the tree killed.

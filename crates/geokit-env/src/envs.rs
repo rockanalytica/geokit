@@ -4,6 +4,10 @@
 // what will be started; the app's own Environment is put there by the core
 // when it has installed it. The page names an Environment when it starts
 // something, and one not on the list is refused.
+//
+// The app may have several of its own side by side, one per Recipe (and per
+// machine). Which Recipe made one is read from its folder, which the Recipe
+// names, so a list written before entries said it needs no migration.
 
 use crate::problem::Problem;
 use crate::programs::DEFAULT_PYTHON;
@@ -56,20 +60,98 @@ pub struct Environment {
     pub python: Python,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Kept {
     pub environment: Environment,
     /// Made by the app itself (its own install), rather than given by the user.
     pub own: bool,
     /// What the app installed in it, for one of its own: a version, as the app words it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub installed: Option<String>,
+}
+
+impl Kept {
+    /// The name of the Recipe that made it: the folder of an Own Environment,
+    /// where `programs::own_environment` puts one. None for the user's own
+    /// Python, and for a path that is not of that shape.
+    pub fn recipe(&self) -> Option<&str> {
+        let Python::Path { path } = &self.environment.python else {
+            return None;
+        };
+        if !self.own {
+            return None;
+        }
+        // from the end: python, bin or Scripts, the name, what holds it
+        let parts: Vec<&str> = path.rsplit(['/', '\\']).take(6).collect();
+        match (&self.environment.machine, parts.as_slice()) {
+            (Machine::Windows, [_, "Scripts", name, "environments", ..])
+            | (Machine::Posix, [_, "bin", name, "environments", ..])
+            | (Machine::Wsl, [_, "bin", name, _, "share", ".local", ..]) => Some(name),
+            _ => None,
+        }
+    }
+}
+
+/// Written with the Recipe that made it, for the file and the page to say.
+/// It is not read back: the folder is what says it.
+impl Serialize for Kept {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        struct Written<'a> {
+            environment: &'a Environment,
+            own: bool,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            installed: &'a Option<String>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            recipe: Option<&'a str>,
+        }
+        let Kept {
+            environment,
+            own,
+            installed,
+        } = self;
+        Written {
+            environment,
+            own: *own,
+            installed,
+            recipe: self.recipe(),
+        }
+        .serialize(s)
+    }
+}
+
+/// Whether an install of the Recipe `new` takes the place of the Environment
+/// the Recipe `old` made: the same name, or `new-<version>`, from an app that
+/// made one folder per version before it kept one.
+fn takes_over(new: &str, old: &str) -> bool {
+    old == new
+        || old
+            .strip_prefix(new)
+            .and_then(|r| r.strip_prefix('-'))
+            .is_some_and(dotted_version)
+}
+
+/// Numbers with dots between them, at least two: `3.12`, `0.10.14`.
+pub(crate) fn dotted_version(v: &str) -> bool {
+    let number = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
+    v.contains('.') && v.split('.').all(number)
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct List {
     pub environments: Vec<Kept>,
     pub default: Option<usize>,
+    /// The Recipes recorded with `add_apart`: nothing here makes what they
+    /// made the default, unless it is asked for by name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apart: Vec<String>,
+}
+
+impl List {
+    fn is_apart(&self, k: &Kept) -> bool {
+        k.recipe()
+            .is_some_and(|r| self.apart.iter().any(|a| a == r))
+    }
 }
 
 /// What cmd reads as its own inside a .bat line.
@@ -402,15 +484,71 @@ impl Environments {
 
     /// The app's own Environment, just installed with `installed`, put on the
     /// list as the default, in place of the one it made before on the same
-    /// machine. (The older one's folder is left where it is.)
+    /// machine, whichever Recipe made it. (The older one's folder is left
+    /// where it is.) An app with several Recipes wants `add_of_recipe`.
     pub fn add_own(&self, env: &Environment, installed: &str) -> Result<List, Problem> {
+        self.put_own(env, installed, false, |_, _| true)
+    }
+
+    /// As `add_own`, but it takes the place only of what the same Recipe made
+    /// there: the Own Environments of other Recipes stay. This is what
+    /// `install::install` records with.
+    pub fn add_of_recipe(&self, env: &Environment, installed: &str) -> Result<List, Problem> {
+        self.put_own(env, installed, false, same_recipe)
+    }
+
+    /// As `add_of_recipe`, but the default stays as it was, or there is none:
+    /// for an Environment that is not one to run the user's work in. Removing
+    /// the default does not hand it to this Recipe either. This is what
+    /// `install::install_apart` records with.
+    pub fn add_apart(&self, env: &Environment, installed: &str) -> Result<List, Problem> {
+        self.put_own(env, installed, true, same_recipe)
+    }
+
+    /// The Own Environments the Recipe `name` made: one per machine it was
+    /// installed on.
+    pub fn of_recipe(&self, name: &str) -> Vec<Kept> {
+        crate::locked(&self.list)
+            .environments
+            .iter()
+            .filter(|k| k.recipe() == Some(name))
+            .cloned()
+            .collect()
+    }
+
+    /// `env` put on the list as an own one, and the default unless `apart`,
+    /// without the own ones on its machine that `replaces(new, old)` says it
+    /// replaces.
+    fn put_own(
+        &self,
+        env: &Environment,
+        installed: &str,
+        apart: bool,
+        replaces: impl Fn(&Kept, &Kept) -> bool,
+    ) -> Result<List, Problem> {
         let env = env.trimmed();
         if let Some(why) = env.problem() {
             return Err(why);
         }
+        let new = Kept {
+            environment: env.clone(),
+            own: true,
+            installed: Some(installed.into()),
+        };
         self.change(|l| {
-            l.environments
-                .retain(|k| !(k.own && same_place(&k.environment, &env)) || k.environment == env);
+            // by value: what is taken away moves the places
+            let was = l.default.and_then(|d| l.environments.get(d));
+            let was = was.map(|k| k.environment.clone());
+            if let Some(name) = new.recipe() {
+                l.apart.retain(|a| a != name);
+                if apart {
+                    l.apart.push(name.into());
+                }
+            }
+            l.environments.retain(|k| {
+                k.environment == env
+                    || !(k.own && same_place(&k.environment, &env) && replaces(&new, k))
+            });
             let at = match l.environments.iter().position(|k| k.environment == env) {
                 Some(i) => i,
                 None => {
@@ -426,7 +564,11 @@ impl Environments {
                 k.own = true;
                 k.installed = Some(installed.into());
             }
-            l.default = Some(at);
+            l.default = if apart {
+                was.and_then(|w| l.environments.iter().position(|k| k.environment == w))
+            } else {
+                Some(at)
+            };
             Ok(())
         })
     }
@@ -458,13 +600,17 @@ impl Environments {
                 .ok_or_else(not_listed)?;
             l.environments.remove(index);
             l.default = match l.default {
-                Some(d) if d == index => (!l.environments.is_empty()).then_some(0),
+                Some(d) if d == index => l.environments.iter().position(|k| !l.is_apart(k)),
                 Some(d) if d > index => Some(d - 1),
                 d => d,
             };
             Ok(())
         })
     }
+}
+
+fn same_recipe(new: &Kept, old: &Kept) -> bool {
+    matches!((new.recipe(), old.recipe()), (Some(n), Some(o)) if takes_over(n, o))
 }
 
 fn not_listed() -> Problem {
@@ -598,6 +744,202 @@ mod tests {
             Some("1.3.0")
         );
         assert_eq!(e.get(&new).unwrap().installed.as_deref(), Some("1.3.0"));
+    }
+
+    /// An Own Environment's Python in `name`, as `own_environment` spells it.
+    fn own_of(machine: Machine, name: &str) -> Environment {
+        let (distro, p) = match machine {
+            Machine::Windows => (
+                "",
+                format!(r"C:\Zoë\app\environments\{name}\Scripts\python.exe"),
+            ),
+            Machine::Wsl => ("Ubuntu", format!("~/.local/share/app/{name}/bin/python")),
+            Machine::Posix => ("", format!("/home/zoë/app/environments/{name}/bin/python")),
+        };
+        path(machine, distro, &p)
+    }
+
+    fn recipes(e: &Environments) -> Vec<Option<String>> {
+        let l = e.list().environments;
+        l.iter().map(|k| k.recipe().map(str::to_owned)).collect()
+    }
+
+    #[test]
+    fn two_recipes_stand_side_by_side() {
+        let e = Environments::in_memory();
+        for m in [Machine::Windows, Machine::Wsl, Machine::Posix] {
+            let (a, b) = (own_of(m.clone(), "engine"), own_of(m.clone(), "tools"));
+            e.add_of_recipe(&a, "1").unwrap();
+            e.add_of_recipe(&b, "2").unwrap();
+            // the same Recipe again: still one, upgraded
+            let l = e.add_of_recipe(&a, "3").unwrap();
+            let of = e.of_recipe("engine");
+            assert_eq!(of.last().unwrap().installed.as_deref(), Some("3"));
+            assert_eq!(l.environments[l.default.unwrap()].environment, a);
+            assert!(e.has(&b));
+        }
+        assert_eq!(e.of_recipe("engine").len(), 3, "one per machine");
+        assert_eq!(e.list().environments.len(), 6);
+        // taking one away leaves the other
+        e.remove(&own_of(Machine::Wsl, "engine")).unwrap();
+        assert_eq!(
+            (e.of_recipe("engine").len(), e.of_recipe("tools").len()),
+            (2, 3)
+        );
+        assert!(e.of_recipe("absent").is_empty());
+    }
+
+    #[test]
+    fn the_same_recipe_from_a_moved_data_folder_or_a_folder_per_version_is_replaced() {
+        let e = Environments::in_memory();
+        let moved = path(
+            Machine::Windows,
+            "",
+            r"D:\old\environments\engine\Scripts\python.exe",
+        );
+        e.add(&moved, true).unwrap();
+        e.add(&own_of(Machine::Windows, "tools-0.10.14"), true)
+            .unwrap();
+        e.add(&own_of(Machine::Windows, "tools-2"), true).unwrap();
+        e.add_of_recipe(&own_of(Machine::Windows, "engine"), "1")
+            .unwrap();
+        assert!(!e.has(&moved));
+        e.add_of_recipe(&own_of(Machine::Windows, "tools"), "1")
+            .unwrap();
+        let names: Vec<_> = recipes(&e).into_iter().flatten().collect();
+        assert_eq!(names, ["tools-2", "engine", "tools"]);
+    }
+
+    #[test]
+    fn only_an_own_environment_in_a_recipes_folder_has_a_recipe() {
+        let kept = |environment, own| Kept {
+            environment,
+            own,
+            installed: None,
+        };
+        assert_eq!(kept(own_of(Machine::Posix, "engine"), false).recipe(), None);
+        assert_eq!(
+            kept(path(Machine::Wsl, "Ubuntu", "~/.venvs/g/bin/python"), true).recipe(),
+            None
+        );
+        let abs = "/home/u/.local/share/app/engine/bin/python";
+        assert_eq!(
+            kept(path(Machine::Wsl, "Ubuntu", abs), true).recipe(),
+            Some("engine")
+        );
+    }
+
+    #[test]
+    fn one_kept_apart_is_never_made_the_default() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Environments::load(dir.path());
+        let (apart, work) = (
+            own_of(Machine::Windows, "engine"),
+            own_of(Machine::Windows, "tools"),
+        );
+        // the first and only entry
+        assert_eq!(e.add_apart(&apart, "1").unwrap().default, None);
+        let mine = path(Machine::Windows, "", r"C:\py\python.exe");
+        e.add(&mine, false).unwrap();
+        e.add_of_recipe(&work, "1").unwrap();
+        // made again: the default stays where it was
+        e.add_apart(&apart, "2").unwrap();
+        assert_eq!(e.default_environment(), Some(work.clone()));
+        // removing the default passes over it, also after a restart
+        let e = Environments::load(dir.path());
+        e.remove(&work).unwrap();
+        assert_eq!(e.default_environment(), Some(mine.clone()));
+        e.remove(&mine).unwrap();
+        assert_eq!(e.default_environment(), None);
+        // asked for by name, it is
+        e.set_default(&apart).unwrap();
+        assert_eq!(e.default_environment(), Some(apart.clone()));
+    }
+
+    /// Lists as they were written before an entry said its Recipe.
+    #[test]
+    fn a_list_written_before_recipes_is_read_as_it_stands() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(FILE);
+        let old = r#"{
+  "environments": [
+    {
+      "environment": {
+        "machine": "windows",
+        "distro": "",
+        "python": {
+          "kind": "path",
+          "path": "C:\\Zoë\\app\\environments\\tools\\Scripts\\python.exe"
+        }
+      },
+      "own": true,
+      "installed": "0.10.15"
+    },
+    {
+      "environment": {
+        "machine": "wsl",
+        "distro": "Ubuntu",
+        "python": {
+          "kind": "path",
+          "path": "~/.local/share/app/engine/bin/python"
+        }
+      },
+      "own": true,
+      "installed": "0.2.1+00ff"
+    },
+    {
+      "environment": {
+        "machine": "windows",
+        "distro": "",
+        "python": {
+          "kind": "default"
+        }
+      },
+      "own": false
+    }
+  ],
+  "default": 0
+}"#;
+        std::fs::write(&file, old).unwrap();
+        let e = Environments::load(dir.path());
+        assert!(e.load_problem().is_none());
+        let want = [Some("tools".into()), Some("engine".into()), None];
+        assert_eq!(recipes(&e), want);
+        assert_eq!(e.list().default, Some(0));
+        assert!(e.has(&own_of(Machine::Windows, "tools")));
+        // read, not rewritten
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), old);
+        // another Recipe leaves them all; what is written says the Recipe of each
+        e.add_of_recipe(&own_of(Machine::Windows, "engine"), "1")
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        let said: Vec<_> = (0..4)
+            .map(|i| v["environments"][i]["recipe"].as_str())
+            .collect();
+        assert_eq!(said, [Some("tools"), Some("engine"), None, Some("engine")]);
+        assert_eq!(recipes(&Environments::load(dir.path())), recipes(&e));
+    }
+
+    #[test]
+    fn a_half_written_list_is_ignored_and_a_corrupt_entry_kept_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Environments::load(dir.path());
+        e.add_of_recipe(&own_of(Machine::Posix, "engine"), "1")
+            .unwrap();
+        // a write that stopped before the rename
+        std::fs::write(dir.path().join("environments.json.part"), b"{\"envir").unwrap();
+        let e = Environments::load(dir.path());
+        assert!(e.load_problem().is_none() && e.of_recipe("engine").len() == 1);
+        // an entry cut short: the whole list is kept aside, not half read
+        std::fs::write(
+            dir.path().join(FILE),
+            r#"{"environments":[{"own":true,"recipe":"engine"}],"default":0}"#,
+        )
+        .unwrap();
+        let e = Environments::load(dir.path());
+        assert_eq!(e.load_problem().unwrap().code, "env.load_corrupt");
+        assert!(e.list().environments.is_empty());
+        assert!(dir.path().join("environments.json.bad").exists());
     }
 
     #[test]

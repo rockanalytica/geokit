@@ -79,6 +79,13 @@ if let Health::Broken { problem } = verify(&kept, &recipe, &processes, timeout) 
 }
 ```
 
+An app may have several Recipes, each with its own `name` and Environment:
+installing, repairing or uninstalling one leaves the others.
+`environments.of_recipe(name)` finds one and `Kept::recipe()` says which
+Recipe made an entry of the list. The last installed is the default, except
+one installed with `install_apart`. Stop what runs from an Environment before
+repairing or uninstalling it.
+
 With `Shipped::uv_linux` set, the WSL install needs no root and no apt;
 without it, the distribution's own Python makes a venv. `uninstall` removes
 the folder and then the entry; `detect::detect` lists WSL's distributions,

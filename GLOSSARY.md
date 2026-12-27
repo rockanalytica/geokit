@@ -35,11 +35,14 @@ _Avoid_: registry, settings
 **Own Environment**:
 An Environment the app installs itself from its Recipe, in its data folder
 or, in WSL, under `~/.local/share/<app>`. On the list it is marked as the
-app's own, with the version its check printed when it was installed.
+app's own, with the version its check printed when it was installed and the
+name of its Recipe. An app may have several side by side, one per Recipe and
+machine.
 _Avoid_: managed environment, bundled Python
 
 **Recipe**:
-What an Own Environment holds: the Python version, a lockfile synced first,
+What an Own Environment holds, under a name that is its folder and tells it
+from the app's other Recipes: the Python version, a lockfile synced first,
 packages installed after it, the app's own wheels last, and a **check**, a
 line of Python whose last printed line is the version recorded.
 _Avoid_: spec, manifest, requirements
