@@ -171,13 +171,16 @@ impl Running for OsRunning {
             }),
             None => Err(()),
         };
+        // read now: a kill that comes during the clean-up below, from a host
+        // that waited too long for it, must not hide how the program ended
+        let killed = self.killed.load(Ordering::SeqCst);
         // what it left behind is ended with it
         self.tree.end_and_wait(GONE);
         // the Linux side: what is left of the script's group ended, its file removed
         if let Some(side) = &self.side {
             side.end();
         }
-        if self.killed.load(Ordering::SeqCst) {
+        if killed {
             return Exit {
                 code: None,
                 how: How::Killed,
