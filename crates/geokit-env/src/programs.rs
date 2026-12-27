@@ -449,7 +449,7 @@ pub(crate) mod tests {
     #[test]
     fn a_windows_path_as_wsl_sees_it() {
         let w = |p: &str| wsl_path(p, "Ubuntu");
-        assert_eq!(w(r"C:\Users\Ítalo\P").unwrap(), "/mnt/c/Users/Ítalo/P");
+        assert_eq!(w(r"C:\Users\José\P").unwrap(), "/mnt/c/Users/José/P");
         assert_eq!(w(r"D:\").unwrap(), "/mnt/d");
         assert_eq!(w("d:/x/y/").unwrap(), "/mnt/d/x/y");
         assert_eq!(
