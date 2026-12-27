@@ -91,8 +91,16 @@ jobs:
         run: cargo fmt --all -- --check
       - if: needs.changes.outputs.code == 'true'
         run: cargo clippy --all-targets -- -D warnings
+      # the Engine's host is tested against real Python processes; the tests
+      # need no packages, and only say they were skipped without one
+      - uses: actions/setup-python@v5
+        if: needs.changes.outputs.code == 'true'
+        with:
+          python-version: "3.12"
       - if: needs.changes.outputs.code == 'true'
         run: cargo test
+        env:
+          GEOKIT_ENGINE_PYTHON: python
 
   # The check job runs pytest on Linux; pyproj's wheels differ by platform
   # (PROJ's database and data folder), and the apps run geokit_geo on
@@ -119,3 +127,6 @@ jobs:
       # and again with every extra: above, the package must do without them
       - if: needs.changes.outputs.code == 'true'
         run: uv run --project python/geokit-geo --frozen --all-extras pytest python/geokit-geo
+      # pipes and junctions behave differently here, so the Engine's tests run too
+      - if: needs.changes.outputs.code == 'true'
+        run: uv run --project python/geokit-geo --frozen --all-extras pytest python/geokit-engine

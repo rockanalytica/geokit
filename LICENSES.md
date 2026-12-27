@@ -24,6 +24,10 @@ knows what it bundles.
 
 ## The Python package
 
+`geokit-engine` depends only on numpy and is tested in `geokit-geo`'s locked
+environment, so the gate judges it there. A dependency it gains on its own
+needs the gate extended to it.
+
 `geokit-geo` depends on numpy (BSD-3-Clause, with parts under 0BSD, MIT,
 Zlib and CC0-1.0) and pyproj (MIT). Their wheels bundle more than their own
 code, which an app that ships them carries too:

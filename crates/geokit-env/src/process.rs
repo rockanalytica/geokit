@@ -167,7 +167,7 @@ fn relay(from: impl Read + Send + 'static, to: Sink, err: bool) -> thread::JoinH
 
 /// Waits for `h` for up to `within`; a reader held open by something that
 /// escaped is left behind rather than waited for forever.
-fn join_within(h: thread::JoinHandle<()>, within: Duration) {
+pub(crate) fn join_within(h: thread::JoinHandle<()>, within: Duration) {
     let end = Instant::now() + within;
     while !h.is_finished() && Instant::now() < end {
         thread::sleep(Duration::from_millis(5));

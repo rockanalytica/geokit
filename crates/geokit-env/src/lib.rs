@@ -9,6 +9,8 @@
 //! - [`install`]: making the app's own Environment from its Recipe (one
 //!   call that plans, runs, tells, cancels and records), checking it
 //!   ([`install::verify`]), repairing it and taking it away.
+//! - [`engine`]: the host of an app's Engine: a Python process answering
+//!   requests over its stdin and stdout, every call with a deadline.
 //! - [`detect`]: what the computer offers as an Environment: WSL's
 //!   distributions, conda's environments, the Pythons on the PATH.
 //! - [`process`]: starting programs and relaying what they say. A program is
@@ -23,6 +25,7 @@
 //! end of each program, `debug` for the Lease); the app picks the logger.
 
 pub mod detect;
+pub mod engine;
 pub mod envs;
 pub mod install;
 pub mod lease;

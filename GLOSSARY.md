@@ -7,6 +7,17 @@ _Avoid_.
 
 ## Running work
 
+**Engine**:
+A Python process an app starts and talks to over its stdin and stdout, to
+answer its requests while it runs. It opens no port. Long work in it reports
+progress and can be cancelled.
+_Avoid_: server, backend, sidecar, worker
+
+**Array file**:
+A large array crossing between an app and its Engine outside the messages:
+raw bytes in the Engine's scratch folder, described by path, dtype and shape.
+_Avoid_: buffer, blob
+
 **Environment**:
 Where a Python runs on this computer: the machine (Windows itself, a WSL
 distribution, or a Linux or macOS machine) and the Python on it, by path,
@@ -24,11 +35,14 @@ _Avoid_: registry, settings
 **Own Environment**:
 An Environment the app installs itself from its Recipe, in its data folder
 or, in WSL, under `~/.local/share/<app>`. On the list it is marked as the
-app's own, with the version its check printed when it was installed.
+app's own, with the version its check printed when it was installed and the
+name of its Recipe. An app may have several side by side, one per Recipe and
+machine.
 _Avoid_: managed environment, bundled Python
 
 **Recipe**:
-What an Own Environment holds: the Python version, a lockfile synced first,
+What an Own Environment holds, under a name that is its folder and tells it
+from the app's other Recipes: the Python version, a lockfile synced first,
 packages installed after it, the app's own wheels last, and a **check**, a
 line of Python whose last printed line is the version recorded.
 _Avoid_: spec, manifest, requirements

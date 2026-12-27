@@ -16,8 +16,9 @@ licence; each file brought in is listed in
 | `packages/ui` (`@geokit/ui`)         | `tokens.css`: the design tokens, light and dark, as Tailwind 4 theme variables, with brand slots (`--gk-brand-*`) each app fills; `cn()` for class names.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `packages/viewer` (`@geokit/viewer`) | three.js layers, framework-free: a COPC-style Point Cloud under a point budget (pickable to one point), a Mesh with its crossing under a Section, instanced Blocks, the shared value shader (colormap LUTs, filters, class masks, missing values), and the layer host, which owns the pick pass and the Section (planes, bands, clip boxes) for an app's own Viewer. Control points with their residual arrows, and the Registrations Python fits, read and applied. Facets, and a Coordinate box with its round values. Also colormaps, legends, snapping, measurement, thumbnails, and the shapes of a Stereonet and a rose diagram. The Viewer that draws them stays in each app.               |
 | `python/geokit-geo` (`geokit_geo`)   | Georeferencing's numerical side (ADR 0001): coordinate reference systems named by text, reprojection that keeps every height to its vertical datum, local East-North-Up frames, a suggested UTM zone, CRS search and `.prj` WKT, on pyproj; and Registrations: 3D and 2D similarity and 2D affine fits, robust or not, and several Frames fitted together through Link points. Also the statistics of Attitudes: Orientation sets, concentration, sampling-bias weights and Pole density. With the extra `clouds`: LAS and LAZ files, thinned as they are read, normals, and Facets fitted or grown from a seed; with `meshes`: lighter Meshes. An app's engine imports it in its Own Environment. |
+| `python/geokit-engine`               | The host of an app's Engine: a Python process that answers requests over its stdin and stdout, with no port, its long work reporting progress and cancellable, and large arrays as files. Its protocol is in [its README](python/geokit-engine/README.md).                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `packages/data` (`@geokit/data`)     | Data on its way in and out, on nothing but the language: Meshes written as OBJ, STL and DXF and read from DXF, the boundary loops of a Mesh, Attitudes from a CSV table with the rows left out and why, and when to save (`Autosave`).                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `crates/geokit-env`                  | The desktop core's Environment manager, with no Tauri dependency: the Environment list with a default, finding what the computer offers, the programs it may start (a Python in an Environment, questions to WSL), installing, verifying, repairing and uninstalling an app's own Environment from its `Recipe` with uv (natively, or in WSL with no root), the processes it starts (each ended with its whole tree), and the **GPU Lease**. Errors are a `Problem` with a code.                                                                                                                                                                                                                   |
+| `crates/geokit-env`                  | The desktop core's Environment manager, with no Tauri dependency: the Environment list with a default, finding what the computer offers, the programs it may start (a Python in an Environment, questions to WSL), installing, verifying, repairing and uninstalling an app's own Environment from its `Recipe` with uv (natively, or in WSL with no root), the processes it starts (each ended with its whole tree), the **GPU Lease**, and the host of an app's Engine. Errors are a `Problem` with a code.                                                                                                                                                                                      |
 
 ## Using it
 
@@ -78,12 +79,46 @@ if let Health::Broken { problem } = verify(&kept, &recipe, &processes, timeout) 
 }
 ```
 
+An app may have several Recipes, each with its own `name` and Environment:
+installing, repairing or uninstalling one leaves the others.
+`environments.of_recipe(name)` finds one and `Kept::recipe()` says which
+Recipe made an entry of the list. The last installed is the default, except
+one installed with `install_apart`. Stop what runs from an Environment before
+repairing or uninstalling it.
+
 With `Shipped::uv_linux` set, the WSL install needs no root and no apt;
 without it, the distribution's own Python makes a venv. `uninstall` removes
 the folder and then the entry; `detect::detect` lists WSL's distributions,
 conda's environments and the Pythons on the PATH for the page to offer.
 Tests start no real process: `Processes::new(Arc::new(Scripted::...))`
 plays back lines and exits (`process::scripted`).
+
+### The Engine's host
+
+```rust
+use geokit_env::engine::{Engine, Note};
+
+// what is started is the app's to say: a Python in its Own Environment
+let program = programs::python(&env, &["-m", "my_engine", "--scratch", &scratch])?;
+let engine = Engine::start(&program, Some(&folder), &log, Arc::new(|note| match note {
+    Note::Said { method, params } => tell_page(method, params),
+    Note::Exited(exit) => offer_restart(exit), // not after a shutdown from here
+}), Duration::from_secs(30))?;                  // the start's deadline
+
+let answer = engine.call("points.centre", params, Duration::from_secs(10))?;
+// long work: progress as it comes, and `engine.cancel(call.id(), ..)`
+let call = engine.send("points.fit", params, Some(on_progress))?;
+let fitted = call.wait(Duration::from_secs(120))?;
+engine.shutdown(Duration::from_secs(5)); // then its whole tree is killed
+```
+
+Every call has a deadline; past it the Engine is asked to cancel and left
+running, and whether to restart it is the app's to decide. A request longer
+than the Engine reads is refused before it is sent. An Engine seen to close a
+pipe and stay, or to write a line over 64 MiB, is killed. Its error output
+goes to the `log` file, begun anew at each start. It is tested against the
+stand-in of `python/geokit-engine`: set `GEOKIT_ENGINE_PYTHON` to a Python, or those
+tests only say they were skipped.
 
 ### The GPU Lease
 
@@ -322,7 +357,7 @@ Nothing here draws or asks: each part gives data, and the app does the rest.
 ```
 pnpm install
 pnpm check                 # lint, typecheck, tests, ruff, pytest, domain gate, licence gate (needs uv)
-cargo test                 # the Rust crate
+cargo test                 # the Rust crate; GEOKIT_ENGINE_PYTHON for the Engine's host
 cargo test -- --ignored    # real installs and WSL: see the ignored tests for their variables
 ```
 

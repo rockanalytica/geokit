@@ -392,8 +392,9 @@ fn version_of(lines: &[String]) -> Option<String> {
 }
 
 /// The app's own Environment installed from the Recipe, and put on the list
-/// as the default (in place of the one it made before on that machine, whose
-/// folder is left) with the version its check printed. The check's last line
+/// as the default (in place of the one the same Recipe made before on that
+/// machine, whose folder is left; those of other Recipes stay) with the
+/// version its check printed. The check's last line
 /// of output is that version.
 ///
 /// Tells each step and every line to `events`; stops at the first step that
@@ -418,6 +419,18 @@ pub(crate) fn install_on(
     events: Events,
     cancel: &dyn Fn() -> bool,
 ) -> Result<Kept, Problem> {
+    install_as(os, req, procs, envs, events, cancel, false)
+}
+
+fn install_as(
+    os: Os,
+    req: &Request,
+    procs: &Processes,
+    envs: &Environments,
+    events: Events,
+    cancel: &dyn Fn() -> bool,
+    apart: bool,
+) -> Result<Kept, Problem> {
     let steps = plan_on(os, req)?;
     let done = run_steps(&steps, procs, &events, cancel)?;
     let version = version_of(&done.out).ok_or_else(|| {
@@ -427,12 +440,31 @@ pub(crate) fn install_on(
         )
     })?;
     let env = own_environment(req.own, &req.shipped.data, req.recipe);
-    envs.add_own(&env, &version)?;
+    if apart {
+        envs.add_apart(&env, &version)?;
+    } else {
+        envs.add_of_recipe(&env, &version)?;
+    }
     envs.get(&env)
         .ok_or_else(|| Problem::new("env.not_listed", "That Environment is not on the list."))
 }
 
+/// As `install`, for an Environment that is not one to run the user's work in:
+/// the list's default is left as it was (`Environments::add_apart`). To repair
+/// it, call this with `fresh` set.
+pub fn install_apart(
+    req: &Request,
+    procs: &Processes,
+    envs: &Environments,
+    events: Events,
+    cancel: &dyn Fn() -> bool,
+) -> Result<Kept, Problem> {
+    install_as(Os::this(), req, procs, envs, events, cancel, true)
+}
+
 /// An install made again from nothing: what to do with one that is `Broken`.
+/// Whatever runs from its folder (an Engine) is to be stopped first. One
+/// recorded with `install_apart` stays apart: the default is not handed to it.
 pub fn repair(
     req: &Request,
     procs: &Processes,
@@ -440,7 +472,9 @@ pub fn repair(
     events: Events,
     cancel: &dyn Fn() -> bool,
 ) -> Result<Kept, Problem> {
-    install(
+    let apart = envs.list().apart.contains(&req.recipe.name);
+    install_as(
+        Os::this(),
         &Request {
             fresh: true,
             ..*req
@@ -449,6 +483,7 @@ pub fn repair(
         envs,
         events,
         cancel,
+        apart,
     )
 }
 
@@ -456,6 +491,9 @@ pub fn repair(
 /// its directory in WSL (by a step run in the distribution), and then its
 /// entry on the list. Only one the app made (`own` on the list, or not on the
 /// list at all) is removed: the user's own Pythons are never touched.
+///
+/// The app stops whatever runs from it (an Engine) first: on Windows a file in
+/// use stops the removal half way, and WSL removes it from under the process.
 pub fn uninstall(
     own: &Own,
     data: &str,
@@ -1124,6 +1162,41 @@ mod tests {
             crate::locked(&all)[0],
             Progress::Step { i: 1, n: 1, .. }
         ));
+    }
+
+    #[test]
+    fn one_recipe_is_installed_and_removed_without_touching_another() {
+        let dir = tempfile::tempdir().unwrap();
+        let (s, a, own) = (data_in(&dir), recipe(), here_own());
+        let b = Recipe {
+            name: "tools".into(),
+            ..recipe()
+        };
+        let (ps, _) = setup(|_| Script::ok().says("1.0"));
+        let envs = Environments::in_memory();
+        for r in [&a, &b, &a] {
+            install(&req(&own, &s, r, false), &ps, &envs, events().0, &never).unwrap();
+            std::fs::create_dir_all(own_folder(&own, &s.data, r)).unwrap();
+        }
+        assert_eq!(envs.list().environments.len(), 2);
+        let was = envs.default_environment();
+        let c = Recipe {
+            name: "aside".into(),
+            ..recipe()
+        };
+        install_apart(&req(&own, &s, &c, false), &ps, &envs, events().0, &never).unwrap();
+        assert_eq!(envs.default_environment(), was);
+        assert_eq!(envs.list().apart, ["aside"]);
+        // repaired, it is still apart
+        repair(&req(&own, &s, &c, false), &ps, &envs, events().0, &never).unwrap();
+        assert_eq!(envs.default_environment(), was);
+        assert_eq!(envs.list().apart, ["aside"]);
+        assert_eq!(envs.of_recipe("engine")[0].recipe(), Some("engine"));
+        uninstall(&own, &s.data, &a, &ps, &envs, events().0, &never).unwrap();
+        assert!(envs.of_recipe("engine").is_empty());
+        assert_eq!(envs.of_recipe("tools").len(), 1);
+        assert!(!std::path::Path::new(&own_folder(&own, &s.data, &a)).exists());
+        assert!(std::path::Path::new(&own_folder(&own, &s.data, &b)).exists());
     }
 
     #[test]

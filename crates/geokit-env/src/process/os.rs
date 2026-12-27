@@ -17,7 +17,7 @@
 use super::{Exit, How, Running, Spawned, Spawner};
 use crate::problem::Problem;
 use crate::programs::{Linux, Program};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -27,9 +27,10 @@ use std::time::{Duration, Instant};
 const GONE: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
-pub struct OsSpawner {
-    count: AtomicU64,
-}
+pub struct OsSpawner(());
+
+/// Programs started so far, by every Spawner: what names a Linux side's file.
+static STARTED: AtomicU64 = AtomicU64::new(0);
 
 fn command(p: &Program, linux_file: Option<&str>) -> Command {
     let mut cmd = match (&p.linux, linux_file) {
@@ -108,37 +109,49 @@ fn no_window(_: &mut Command) {}
 
 impl Spawner for OsSpawner {
     fn spawn(&self, p: &Program) -> Result<Spawned, Problem> {
-        let n = self.count.fetch_add(1, Ordering::Relaxed);
-        let side = match (&p.linux, cfg!(windows)) {
-            (Some(Linux { distro, .. }), true) => Some(LinuxSide {
-                distro: distro.clone(),
-                file: format!("/tmp/geokit-{}-{n}.pid", std::process::id()),
-            }),
-            _ => None,
-        };
-        let mut cmd = command(p, side.as_ref().map(|s| s.file.as_str()));
-        let (child, tree) = sys::start(&mut cmd).map_err(|e| {
-            Problem::new(
-                "process.spawn",
-                format!("{} could not be started.", p.program),
-            )
-            .with("program", p.program.clone())
-            .because(e)
-        })?;
-        let mut child = child;
-        let out = child.stdout.take().map(|s| Box::new(s) as _);
-        let err = child.stderr.take().map(|s| Box::new(s) as _);
-        Ok(Spawned {
-            out,
-            err,
-            running: Arc::new(OsRunning {
-                child: Mutex::new(Some(child)),
-                tree,
-                side,
-                killed: AtomicBool::new(false),
-            }),
-        })
+        start(p, |_| {}).map(|(_, spawned)| spawned)
     }
+}
+
+/// `p` started in a tree of its own, its input closed and its output piped
+/// unless `adjust` says otherwise; the input, if it asked for it to be piped.
+pub(crate) fn start(
+    p: &Program,
+    adjust: impl FnOnce(&mut Command),
+) -> Result<(Option<ChildStdin>, Spawned), Problem> {
+    let n = STARTED.fetch_add(1, Ordering::Relaxed);
+    let side = match (&p.linux, cfg!(windows)) {
+        (Some(Linux { distro, .. }), true) => Some(LinuxSide {
+            distro: distro.clone(),
+            file: format!("/tmp/geokit-{}-{n}.pid", std::process::id()),
+        }),
+        _ => None,
+    };
+    let mut cmd = command(p, side.as_ref().map(|s| s.file.as_str()));
+    adjust(&mut cmd);
+    let (child, tree) = sys::start(&mut cmd).map_err(|e| {
+        Problem::new(
+            "process.spawn",
+            format!("{} could not be started.", p.program),
+        )
+        .with("program", p.program.clone())
+        .because(e)
+    })?;
+    let mut child = child;
+    let input = child.stdin.take();
+    let out = child.stdout.take().map(|s| Box::new(s) as _);
+    let err = child.stderr.take().map(|s| Box::new(s) as _);
+    let spawned = Spawned {
+        out,
+        err,
+        running: Arc::new(OsRunning {
+            child: Mutex::new(Some(child)),
+            tree,
+            side,
+            killed: AtomicBool::new(false),
+        }),
+    };
+    Ok((input, spawned))
 }
 
 struct OsRunning {
@@ -158,13 +171,16 @@ impl Running for OsRunning {
             }),
             None => Err(()),
         };
+        // read now: a kill that comes during the clean-up below, from a host
+        // that waited too long for it, must not hide how the program ended
+        let killed = self.killed.load(Ordering::SeqCst);
         // what it left behind is ended with it
         self.tree.end_and_wait(GONE);
         // the Linux side: what is left of the script's group ended, its file removed
         if let Some(side) = &self.side {
             side.end();
         }
-        if self.killed.load(Ordering::SeqCst) {
+        if killed {
             return Exit {
                 code: None,
                 how: How::Killed,
