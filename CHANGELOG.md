@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 (2026-12-27)
 
 A new Python package, `geokit-engine` (`geokit_engine`): the host of an
 Engine, a process that answers an app's requests over its stdin and stdout
