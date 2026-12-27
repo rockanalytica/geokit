@@ -1,7 +1,7 @@
 name: Release
 
 # A version tag on main (v0.5.0) becomes a GitHub release with the
-# geokit_geo wheel and sdist attached, for the apps' Own Environment
+# geokit_geo and geokit_engine wheels and sdists attached, for the apps' Own Environment
 # Recipes to install. Run it by hand to attach them to a tag made before
 # this workflow existed.
 on:
@@ -27,14 +27,20 @@ jobs:
         with:
           ref: ${{ env.TAG }}
       - uses: astral-sh/setup-uv@v6
-      # The tag and the package must name one version
+      # The tag and each package must name one version. A tag made before a
+      # package existed releases without it.
       - run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' python/geokit-geo/pyproject.toml)
-          if [ "v$version" != "$TAG" ]; then
-            echo "::error::$TAG does not match geokit-geo $version"; exit 1
-          fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-      - run: uv build python/geokit-geo --out-dir dist
+          for package in python/*/; do
+            version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$package/pyproject.toml")
+            if [ "v$version" != "$TAG" ]; then
+              echo "::error::$TAG does not match $package $version"; exit 1
+            fi
+          done
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+      - run: |
+          for package in python/*/; do
+            uv build "$package" --out-dir dist
+          done
       # The notes are the version's CHANGELOG section
       - run: |
           awk -v v="$VERSION" '$0 ~ "^## " v " " {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+A new Python package, `geokit-engine` (`geokit_engine`): the host of an
+Engine, a process that answers an app's requests over its stdin and stdout
+and opens no port. Nothing an app uses changed.
+
+### geokit-engine
+
+- `bootstrap.main`: keeps the protocol's pipes apart from what libraries
+  print, and takes `--scratch` and `--root`.
+- `server`: methods, `Deferred` work with progress and cancel, and the hooks
+  an app's Engine overrides. A bug's message and traceback go to the log, not
+  to the page.
+- `arrays`: large arrays as raw files in the scratch folder.
+- `harness` and `standin`: for the tests of an app's Engine and of whatever
+  starts one.
+
 ## 0.12.0 (2026-12-23)
 
 A new package, `@geokit/data`, for data on its way in and out. It depends on

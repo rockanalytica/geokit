@@ -7,6 +7,17 @@ _Avoid_.
 
 ## Running work
 
+**Engine**:
+A Python process an app starts and talks to over its stdin and stdout, to
+answer its requests while it runs. It opens no port. Long work in it reports
+progress and can be cancelled.
+_Avoid_: server, backend, sidecar, worker
+
+**Array file**:
+A large array crossing between an app and its Engine outside the messages:
+raw bytes in the Engine's scratch folder, described by path, dtype and shape.
+_Avoid_: buffer, blob
+
 **Environment**:
 Where a Python runs on this computer: the machine (Windows itself, a WSL
 distribution, or a Linux or macOS machine) and the Python on it, by path,

@@ -119,3 +119,6 @@ jobs:
       # and again with every extra: above, the package must do without them
       - if: needs.changes.outputs.code == 'true'
         run: uv run --project python/geokit-geo --frozen --all-extras pytest python/geokit-geo
+      # pipes and junctions behave differently here, so the Engine's tests run too
+      - if: needs.changes.outputs.code == 'true'
+        run: uv run --project python/geokit-geo --frozen --all-extras pytest python/geokit-engine
