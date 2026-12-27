@@ -463,7 +463,8 @@ pub fn install_apart(
 }
 
 /// An install made again from nothing: what to do with one that is `Broken`.
-/// Whatever runs from its folder (an Engine) is to be stopped first.
+/// Whatever runs from its folder (an Engine) is to be stopped first. One
+/// recorded with `install_apart` stays apart: the default is not handed to it.
 pub fn repair(
     req: &Request,
     procs: &Processes,
@@ -471,7 +472,9 @@ pub fn repair(
     events: Events,
     cancel: &dyn Fn() -> bool,
 ) -> Result<Kept, Problem> {
-    install(
+    let apart = envs.list().apart.contains(&req.recipe.name);
+    install_as(
+        Os::this(),
         &Request {
             fresh: true,
             ..*req
@@ -480,6 +483,7 @@ pub fn repair(
         envs,
         events,
         cancel,
+        apart,
     )
 }
 
@@ -1181,6 +1185,10 @@ mod tests {
             ..recipe()
         };
         install_apart(&req(&own, &s, &c, false), &ps, &envs, events().0, &never).unwrap();
+        assert_eq!(envs.default_environment(), was);
+        assert_eq!(envs.list().apart, ["aside"]);
+        // repaired, it is still apart
+        repair(&req(&own, &s, &c, false), &ps, &envs, events().0, &never).unwrap();
         assert_eq!(envs.default_environment(), was);
         assert_eq!(envs.list().apart, ["aside"]);
         assert_eq!(envs.of_recipe("engine")[0].recipe(), Some("engine"));
