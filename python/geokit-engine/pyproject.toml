@@ -1,6 +1,6 @@
 [project]
 name = "geokit-engine"
-version = "0.12.0"
+version = "0.13.0"
 description = "The Engine host for RockAnalytica's apps: a Python process answering requests over its stdin and stdout, with Array files for large data"
 readme = "README.md"
 authors = [{ name = "RockAnalytica" }]
