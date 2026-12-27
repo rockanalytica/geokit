@@ -4,7 +4,8 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { execFileSync } = require('child_process');
 const dir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
-const BAKED = "C:\\Users\\Ítalo\\AppData\\Roaming\\npm\\node_modules\\@nanonets\\graft\\dist\\claude";
+// Not a baked path: one would publish the user name of whoever ran `graft init`.
+const BAKED = process.env.APPDATA ? path.join(process.env.APPDATA, 'npm', 'node_modules', '@nanonets', 'graft', 'dist', 'claude') : null;
 
 // The dist/claude dir of @nanonets/graft resolved from a base whose node_modules is searched.
 function fromPkg(base) {
