@@ -40,3 +40,7 @@ they end with `(keep)`).
   The desktop app's browser pane pauses WebGL while hidden, so a draw or
   pick there proves nothing.
 - The ignored tests install real Environments: see their doc comments.
+- After cloning, run `graft init` once. It writes the two helpers under
+  `.claude/helpers/` that `.claude/settings.json` calls. They are
+  git-ignored because graft writes an absolute path of the computer into
+  them; until they exist, every hook reports a missing file.

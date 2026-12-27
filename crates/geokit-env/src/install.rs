@@ -582,7 +582,7 @@ mod tests {
 
     fn shipped() -> Shipped {
         Shipped {
-            data: r"C:\Users\Ítalo\AppData\Local\com.example.app".into(),
+            data: r"C:\Users\José\AppData\Local\com.example.app".into(),
             uv: r"C:\Program Files\App\uv\uv.exe".into(),
             uv_linux: None,
         }
@@ -638,7 +638,7 @@ mod tests {
             ps[0].args,
             ["python", "install", "3.12", "--no-bin", "--no-registry"]
         );
-        let dir = r"C:\Users\Ítalo\AppData\Local\com.example.app\environments\engine";
+        let dir = r"C:\Users\José\AppData\Local\com.example.app\environments\engine";
         assert_eq!(ps[1].args[1], dir);
         let py = format!(r"{dir}\Scripts\python.exe");
         assert_eq!(
@@ -683,7 +683,7 @@ mod tests {
         assert_eq!(
             steps[0].action,
             Action::RemoveFolder(
-                r"C:\Users\Ítalo\AppData\Local\com.example.app\environments\engine".into()
+                r"C:\Users\José\AppData\Local\com.example.app\environments\engine".into()
             )
         );
         assert_eq!(steps.len(), 7);

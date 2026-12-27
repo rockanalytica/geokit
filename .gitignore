@@ -13,3 +13,7 @@ __pycache__/
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+# graft's two helpers: it writes them with an absolute path of this computer,
+# user folder included, and rewrites them on every upgrade (run `graft init`).
+/.claude/helpers/graft-hooks.cjs
+/.claude/helpers/graft-statusline.cjs
