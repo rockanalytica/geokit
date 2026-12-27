@@ -175,6 +175,7 @@ class Engine:
         self._events: queue.Queue = queue.Queue()
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="engine-work")
         self._cancel_flags: dict[Any, threading.Event] = {}
+        self._drops: dict[Any, Callable[[], None]] = {}
         self._running = True
 
     def stored(self, relative: object) -> Path:
@@ -359,6 +360,7 @@ class Engine:
 
         def finish(value: Any, failed: BaseException | None) -> None:
             self._cancel_flags.pop(req_id, None)
+            self._drops.pop(req_id, None)
             if failed is not None:
                 reply(_failure(req_id, failed))
                 return
@@ -371,6 +373,8 @@ class Engine:
 
         def work() -> None:
             try:
+                if flag.is_set():  # cancelled just as a worker took it
+                    raise Cancelled()
                 value = deferred.work(progress)
             except BaseException as exc:  # sys.exit too: a call has no timeout
                 failed = exc  # ``exc`` is unbound once the block ends
@@ -378,13 +382,24 @@ class Engine:
                 return
             self.post(lambda: finish(value, None))
 
-        self._pool.submit(work)
+        future = self._pool.submit(work)
+
+        def drop() -> None:
+            """Cancelled while still waiting for a worker: answered now, never run."""
+            if future.cancel():
+                self.post(lambda: finish(None, Cancelled()))
+
+        if req_id is not None:
+            self._drops[req_id] = drop
 
     def cancel_request(self, req_id: Any) -> bool:
         flag = self._cancel_flags.get(req_id)
         if flag is None:
             return False
         flag.set()
+        drop = self._drops.get(req_id)
+        if drop is not None:
+            drop()
         return True
 
 

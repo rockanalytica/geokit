@@ -220,6 +220,15 @@ def test_progress_and_cancel(engine):
     assert client.call("standin.slow", {"steps": 3, "seconds": 0}) == {"steps": 3}
 
 
+def test_a_call_cancelled_while_it_waits_for_a_worker_is_answered_at_once(engine):
+    client = engine()
+    for _ in range(2):  # both workers taken, for longer than the test runs
+        client.send("standin.slow", {"steps": 1, "seconds": 600})
+    queued = client.send("standin.slow", {"steps": 1, "seconds": 0})
+    assert client.call("engine.cancel", {"id": queued}) == {"cancelled": True}
+    assert client.wait_response(queued)["error"]["data"]["code"] == "request.cancelled"
+
+
 def test_an_array_through_the_stand_in(engine, scratch):
     client = engine()
     ref = arrays.write(scratch, "in/values", np.array([1.5, -2.0, np.inf]))
