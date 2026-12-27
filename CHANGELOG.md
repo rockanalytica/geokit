@@ -4,7 +4,14 @@
 
 A new Python package, `geokit-engine` (`geokit_engine`): the host of an
 Engine, a process that answers an app's requests over its stdin and stdout
-and opens no port. Nothing an app uses changed.
+and opens no port; and, in `geokit-env`, what starts one. Nothing an app uses
+changed.
+
+### geokit-env
+
+- `engine`: starts an Engine as a tree of its own and talks to it over its
+  pipes: a deadline for the start and for every call, progress, cancel, a
+  note when it ends by itself, a polite shutdown and then the tree killed.
 
 ### geokit-engine
 

@@ -30,7 +30,8 @@ main(factory)
 Import everything that loads native code inside `factory`: by then `main`
 has moved the protocol off stdin and stdout.
 
-The core starts it as `python -m my_engine --scratch DIR [--root DIR]`.
+The core starts it as `python -m my_engine --scratch DIR [--root DIR]`, with
+the host in `geokit_env::engine`.
 
 - `--scratch` is where Array files cross. Make one for each Engine and each
   launch, and delete it when the Engine has ended.
@@ -46,26 +47,26 @@ carries the protocol and nothing else: logs, tracebacks and what a library
 prints go to stderr. Numbers that are not finite are not JSON and are never
 written.
 
-| Method            | Params | Result                                   |
-| ----------------- | ------ | ---------------------------------------- |
-| `engine.hello`    |        | `{protocol, version, methods, maxLine}`  |
-| `engine.cancel`   | `{id}` | `{cancelled}`                            |
-| `engine.shutdown` |        | `{}`, then the process ends with code 0  |
+| Method            | Params | Result                                  |
+| ----------------- | ------ | --------------------------------------- |
+| `engine.hello`    |        | `{protocol, version, methods, maxLine}` |
+| `engine.cancel`   | `{id}` | `{cancelled}`                           |
+| `engine.shutdown` |        | `{}`, then the process ends with code 0 |
 
-| Note               | Params                                  |
-| ------------------ | --------------------------------------- |
-| `engine.ready`     | as `engine.hello`; the first line       |
-| `request.progress` | `{id, fraction, message}`               |
-| `engine.log`       | `{level, message}`                      |
+| Note               | Params                            |
+| ------------------ | --------------------------------- |
+| `engine.ready`     | as `engine.hello`; the first line |
+| `request.progress` | `{id, fraction, message}`         |
+| `engine.log`       | `{level, message}`                |
 
-| `error.code` | When                                                      |
-| ------------ | --------------------------------------------------------- |
-| -32700       | The line is not JSON.                                     |
-| -32600       | Not a JSON-RPC 2.0 request, or a line over `maxLine`.     |
-| -32601       | No such method.                                           |
-| -32602       | The params don't fit: `data.code` is `request.invalid_params`. |
+| `error.code` | When                                                                        |
+| ------------ | --------------------------------------------------------------------------- |
+| -32700       | The line is not JSON.                                                       |
+| -32600       | Not a JSON-RPC 2.0 request, or a line over `maxLine`.                       |
+| -32601       | No such method.                                                             |
+| -32602       | The params don't fit: `data.code` is `request.invalid_params`.              |
 | -32603       | A bug in the Engine, or an answer that is not JSON. Details are in the log. |
-| -32000       | A Problem, to tell the user.                              |
+| -32000       | A Problem, to tell the user.                                                |
 
 A Problem's `data` is `{code, english, params}`, and each of the `params`
 is text or a whole number, as `geokit-env` reads them. Any exception with
