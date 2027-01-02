@@ -46,11 +46,11 @@ function addFace(bucket: Bucket, corners: readonly number[]) {
   if (d !== undefined) bucket.faces.push(a, c, d);
 }
 
-/** What a layer's name says: what is not ASCII may be written `\U+00E9`. */
-const named = (codes: Map<number, string>) =>
-  (codes.get(8) ?? "0").replace(/\\U\+([0-9a-f]{4})/gi, (_, h) =>
-    String.fromCharCode(Number.parseInt(h, 16)),
-  );
+/** What a DXF file's text says: what is not ASCII may be written `\U+00E9`. */
+export const dxfText = (text: string) =>
+  text.replace(/\\U\+([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(Number.parseInt(h, 16)));
+/** The layer an entity is on. */
+const named = (codes: Map<number, string>) => dxfText(codes.get(8) ?? "0");
 
 /**
  * The Meshes of a DXF file, one to a layer that has any, its name the
