@@ -261,6 +261,27 @@ A triangulated surface, drawn whole or, under a Section, as its
 **crossing**: the line where the Section's plane cuts it.
 _Avoid_: wireframe, TIN
 
+**Polygon**:
+A closed outline in World coordinates, its corners where the data puts them,
+not always on one plane. It may have **openings**, outlines within it whose
+inside is not its own. Separate pieces are separate Polygons.
+_Avoid_: hole (for an opening), shape, region, zone, boundary (a Boundary loop is a Mesh's), Lasso
+(a loop on the screen, not kept)
+
+**Polyline**:
+An open line through corners in World coordinates. It has two ends and no
+inside, so it gives no Flags.
+_Avoid_: open polygon, string, Trace (a line on the map that distance is
+measured along)
+
+**Flag**:
+Whether a place is inside a Polygon seen along a **direction**, one answer to
+each place and Polygon. The direction is chosen when flagging, not kept by
+the Polygon; **limits** may say how far along it the Polygon reaches. A
+Block's place is its centre. A place may be inside several Polygons: what
+that means, and keeping the Flags, is the app's.
+_Avoid_: label, class, tag
+
 **Image layer**:
 Draws an Image where its Registration puts it, in one of three
 **placements**: **flat**, on a level plane at a given elevation;
