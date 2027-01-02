@@ -16,12 +16,14 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   Scene,
+  Vector3,
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import "../../ui/src/tokens.css";
 // what geokit_geo.crs_definition gives for the scene's CRS, SIRGAS 2000 / UTM zone 23S
 import utm23s from "../../../fixtures/crs/utm-23s-sirgas.json";
+import { flagInside } from "../../data/src/index";
 import {
   atPosition,
   BLUE_ORANGE,
@@ -36,6 +38,8 @@ import {
   chooseOrigin,
   clipBox,
   type DecodedImage,
+  Editing,
+  EditLines,
   EMBER,
   type Facet,
   FacetLayer,
@@ -54,7 +58,11 @@ import {
   type PickHit,
   type PlacedPoint,
   PointCloudLayer,
+  type Polygon,
+  PolygonLayer,
+  type Polyline,
   type Registration,
+  rayPlane,
   readImageInWorker,
   type SectionSpec,
   sectionDirection,
@@ -299,6 +307,34 @@ const facetView = (highlight: number | null) => ({
 const facets = dippingFacets();
 const facetLayer = host.add(new FacetLayer(facets, facetView(null), host.frame));
 
+/** A Polygon with an opening, its corners at different heights; one upright, in the plane of the first Section; a Polyline. */
+let lease: Polygon = {
+  kind: "polygon",
+  outline: [at(-45, 15, 30), at(-8, 12, 34), at(-5, 42, 38), at(-28, 47, 33), at(-46, 40, 28)],
+  openings: [[at(-32, 24, 32), at(-20, 23, 33), at(-22, 33, 34)]],
+};
+const upright: Polygon = {
+  kind: "polygon",
+  outline: [at(52, 0, 5), at(76, 0, 8), at(72, 0, 40), at(55, 0, 36)],
+  openings: [],
+};
+const path: Polyline = {
+  kind: "polyline",
+  corners: [at(-50, 5, 20), at(-20, 8, 22), at(10, 30, 24), at(45, 32, 20)],
+};
+const polygonView = (highlight: number | null, fill = 0.3) => ({
+  colour: [
+    [240, 228, 66],
+    [86, 180, 233],
+    [213, 94, 0],
+  ] as [number, number, number][],
+  fill,
+  highlight,
+});
+const polygonsOf = () =>
+  host.add(new PolygonLayer([lease, upright, path], polygonView(null), host.frame));
+let polygons = polygonsOf();
+
 const EVERYTHING = { min: at(-115, -140, -50), max: at(80, 90, 62) };
 const box = host.add(new CoordinateBoxLayer(host.frame));
 
@@ -463,6 +499,85 @@ const measuring = new Measuring(line, () => {
   needsDraw = true;
 });
 
+// ---- Editing and flagging the Polygon ---------------------------------------
+
+const editLines = new EditLines(undefined, undefined, host.frame);
+editLines.set(null);
+scene.add(editLines.object);
+let editing: Editing | null = null;
+let active: { ring: number; index: number } | null = null;
+let dragging = false;
+const redrawEdit = () => {
+  editLines.set(editing?.shape ?? null, active);
+  needsDraw = true;
+};
+$("edit").addEventListener("click", () => {
+  if (editing) {
+    if (editing.shape.kind === "polygon") lease = editing.shape;
+    editing = null;
+    polygons = polygonsOf();
+  } else {
+    host.remove(polygons);
+    polygons.dispose();
+    editing = new Editing(lease, redrawEdit);
+    $("status").textContent =
+      "drag a corner, or an edge for a new one; Delete takes it away, Backspace undoes";
+  }
+  active = null;
+  $("edit").textContent = editing ? "Done editing" : "Edit the polygon";
+  $("edit").setAttribute("aria-pressed", String(editing !== null));
+  redrawEdit();
+});
+/** The direction the camera points: what a parallel cut is made along. */
+const lookingAlong = (): Vec3 => {
+  const d = camera.getWorldDirection(new Vector3());
+  return [d.x, d.y, d.z];
+};
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (!editing || e.button !== 0) return;
+  const cursor: Vec2 = [e.offsetX, e.offsetY];
+  const screenOf = (p: Vec3) => host.screenOf(p, camera);
+  active = editing.cornerAt(cursor, screenOf);
+  if (!active) {
+    const edge = editing.edgeAt(host.ray(...cursor, camera), cursor, screenOf);
+    if (edge) editing.insert(edge, edge.point);
+    active = edge;
+  }
+  dragging = active !== null;
+  controls.enabled = !dragging;
+  redrawEdit();
+});
+renderer.domElement.addEventListener("pointermove", (e) => {
+  if (!editing || !active || !dragging) return;
+  const shape = editing.shape as Polygon;
+  const from = [shape.outline, ...shape.openings][active.ring]?.[active.index];
+  const to = from && rayPlane(host.ray(e.offsetX, e.offsetY, camera), from, lookingAlong());
+  if (to) editing.move(active, to);
+});
+window.addEventListener("pointerup", () => {
+  if (!dragging) return;
+  dragging = false;
+  editing?.drop();
+  controls.enabled = true;
+});
+
+/** Mark the root node's points that are inside the Polygon seen along a direction. */
+function flagPoints(direction: Vec3): number {
+  if (!rootPositions) return 0;
+  const places = Float64Array.from(
+    rootPositions,
+    (c, i) => c + (host.frame.origin[i % 3] as number),
+  );
+  const flags = flagInside(places, lease, direction);
+  const inside = Uint32Array.from([...flags.keys()].filter((i) => flags[i] === 1));
+  cloud.mark("0-0-0-0", inside);
+  needsDraw = true;
+  $("status").textContent = `${inside.length} points are inside`;
+  return inside.length;
+}
+$("flagDown").addEventListener("click", () => flagPoints([0, 0, -1]));
+$("flagCamera").addEventListener("click", () => flagPoints(lookingAlong()));
+
 /** Where the cursor is on the data: a corner, side or middle of a Facet if near one, else the pick itself. */
 function placeAt(x: number, y: number): Vec3 | null {
   const ray = host.ray(x, y, camera);
@@ -549,6 +664,8 @@ function describe(hit: PickHit | null): string {
     const f = facets[t.index];
     return `facet ${t.index}, dip direction ${f?.dipDirection}, dip ${f?.dip}`;
   }
+  if (t.kind === "element" && hit.layer === polygons)
+    return ["the polygon", "the upright polygon", "the polyline"][t.index] ?? "?";
   if (t.kind === "element")
     return `block ${t.index} at ${(blockLayer.block(t.index)?.centre ?? []).join(", ")}`;
   if (t.kind === "image")
@@ -569,7 +686,7 @@ function where(hit: PickHit | null): Vec3 | null {
 }
 
 renderer.domElement.addEventListener("click", (e) => {
-  if (e.altKey) return;
+  if (e.altKey || editing) return;
   const rect = renderer.domElement.getBoundingClientRect();
   const hit = host.pickAt(e.clientX - rect.left, e.clientY - rect.top, camera);
   $("status").textContent = `picked ${describe(hit)}`;
@@ -584,12 +701,22 @@ renderer.domElement.addEventListener("click", (e) => {
   facetLayer.apply(
     facetView(hit?.layer === facetLayer && hit.target.kind === "element" ? hit.target.index : null),
   );
+  polygons.apply(
+    polygonView(hit?.layer === polygons && hit.target.kind === "element" ? hit.target.index : null),
+  );
   needsDraw = true;
   const p = e.shiftKey ? placeAt(e.clientX - rect.left, e.clientY - rect.top) : null;
   if (p) measuring.add(p);
 });
 
 window.addEventListener("keydown", (e) => {
+  if (editing) {
+    if (e.key === "Backspace") editing.undo();
+    if (e.key === "Delete" && active) editing.remove(active);
+    if (e.key === "Delete" || e.key === "Backspace") active = null;
+    redrawEdit();
+    return;
+  }
   if (e.key === "Escape") measuring.cancel();
   if (e.key === "Backspace") measuring.undo();
 });
@@ -772,6 +899,58 @@ function thumbnailFailures(): string[] {
   return out;
 }
 
+/** What is wrong with the Polygons: drawn on a Section's own plane, and their lines picked. */
+function polygonFailures(): string[] {
+  const out: string[] = [];
+  const others = scene.children.filter((o) => o !== polygons.object && o.visible);
+  for (const o of others) o.visible = false;
+  const drawn = () => {
+    const px = canvasPixels(() => renderer.render(scene, camera));
+    let n = 0;
+    for (let i = 4; i < px.length; i += 4)
+      if (px[i] !== px[0] || px[i + 1] !== px[1] || px[i + 2] !== px[2]) n++;
+    return n;
+  };
+  const only = new PolygonLayer(
+    [upright],
+    { colour: [86, 180, 233], fill: 1, highlight: null },
+    host.frame,
+  );
+  host.remove(polygons);
+  host.add(only);
+  const whole = drawn();
+  if (whole === 0) out.push("the upright Polygon draws nothing");
+  const g = { centre: PLACE, azimuth: 0, plunge: 0, step: 10 };
+  for (const keep of ["behind", "front"] as const) {
+    host.setSection(sectionSpec(g, keep));
+    const left = drawn();
+    if (left < whole * 0.999)
+      out.push(`${keep} its own Section, ${left} of ${whole} pixels are left`);
+  }
+  // but a Section a metre past it takes it away
+  host.setSection(sectionSpec({ ...g, centre: at(0, 1, 0) }, "behind"));
+  if (drawn() !== 0) out.push("a Section does not clip the upright Polygon");
+  host.setSection(null);
+
+  // outline alone: its line is hit from 2 px away, not from 12, and not inside
+  only.apply({ colour: [86, 180, 233], fill: 0, highlight: null });
+  const [a, b] = upright.outline.map((p) => host.screenOf(p, camera)) as [Vec2, Vec2];
+  const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const off = (px: number) =>
+    host.pickAt(
+      (a[0] + b[0]) / 2 - ((b[1] - a[1]) / run) * px,
+      (a[1] + b[1]) / 2 + ((b[0] - a[0]) / run) * px,
+      camera,
+    );
+  const hits = [-12, -2, 0, 2, 12].map((px) => (off(px) ? 1 : 0)).join("");
+  if (hits !== "01110") out.push(`picks across a Polygon's line gave ${hits}`);
+  host.remove(only);
+  only.dispose();
+  host.add(polygons);
+  for (const o of others) o.visible = true;
+  return out;
+}
+
 /**
  * What a headless browser can check of the shaders: the programs linked with
  * no error logged, and a grid of picks found a block, a point and the mesh,
@@ -848,10 +1027,16 @@ async function selftest() {
   if (box.object.children.some((o) => !drawsAlone(box.object, o)))
     failures.push("a part of the Coordinate box draws nothing");
   failures.push(...thumbnailFailures());
+  failures.push(...polygonFailures());
+  if (flagPoints([0, 0, -1]) === 0) failures.push("the Polygon has no point below it");
+  editLines.set(lease, { ring: 0, index: 0 });
+  if (editLines.object.children.some((o) => !drawsAlone(editLines.object, o)))
+    failures.push("a part of the editing lines draws nothing");
+  editLines.set(null);
   const gl = renderer.getContext();
   const programs = renderer.info.programs?.length ?? 0;
   const glError = gl.getError();
-  const named = [cloud, mesh, blockLayer, frusta, facetLayer, standing, draped, flat];
+  const named = [cloud, mesh, blockLayer, frusta, facetLayer, polygons, standing, draped, flat];
   if (!flat) failures.push("the flat Image was not read");
   for (const name of named.flatMap((l) => (l ? [l.object.name] : [])))
     if (!openLayers.includes(name)) failures.push(`the open sweep hit no ${name}`);
