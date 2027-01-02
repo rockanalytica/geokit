@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 (2027-01-02)
 
 Polygons and Polylines: read from files, drawn, edited by hand, and used to
 flag points, Blocks or any other places. Nothing an app uses changed.

@@ -27,14 +27,14 @@ app's bundler compiles them.
 
 ```jsonc
 // package.json
-"@geokit/ui": "github:rockanalytica/geokit#v0.13.0&path:packages/ui",
-"@geokit/viewer": "github:rockanalytica/geokit#v0.13.0&path:packages/viewer",
-"@geokit/data": "github:rockanalytica/geokit#v0.13.0&path:packages/data"
+"@geokit/ui": "github:rockanalytica/geokit#v0.14.0&path:packages/ui",
+"@geokit/viewer": "github:rockanalytica/geokit#v0.14.0&path:packages/viewer",
+"@geokit/data": "github:rockanalytica/geokit#v0.14.0&path:packages/data"
 ```
 
 ```toml
 # Cargo.toml
-geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.13.0" }
+geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.14.0" }
 ```
 
 ### Brand slots
@@ -205,12 +205,12 @@ rather than show a wrong number. A shift to WGS 84 in the CRS's text
 ### Georeferencing in Python
 
 Each release on GitHub has the `geokit_geo` wheel attached
-(`geokit_geo-0.13.0-py3-none-any.whl`): an Own Environment's Recipe installs
+(`geokit_geo-0.14.0-py3-none-any.whl`): an Own Environment's Recipe installs
 that file. For development, a git dependency on the tag works too:
 
 ```toml
 # an app engine's pyproject.toml
-geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.13.0", subdirectory = "python/geokit-geo" }
+geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.14.0", subdirectory = "python/geokit-geo" }
 ```
 
 ```python
