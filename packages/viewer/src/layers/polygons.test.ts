@@ -99,7 +99,7 @@ describe("PolygonLayer", () => {
   it("is clipped late, colour and id alike, and by a box cut out", () => {
     const { layer, fill, strips } = make();
     for (const m of [fill.material, strips.material])
-      expect(m.fragmentShader).toContain("> plane.w + 1.0e-4");
+      expect(m.fragmentShader).toContain("> plane.w + ( isOrthographic ? 1.0e-6 : 1.0e-4 )");
     layer.setClip([new Plane()], true);
     expect([fill, strips].map((m) => m.material.clippingPlanes?.length)).toEqual([1, 1]);
   });

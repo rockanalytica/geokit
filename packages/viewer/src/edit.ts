@@ -19,7 +19,7 @@ import { NO_FRAME, type SceneFrame, toScene } from "./frame";
 import type { Vec2 } from "./lasso";
 import { ringEdges } from "./layers/patches";
 import type { Polygon, Polyline } from "./layers/polygons";
-import type { PickRay } from "./picking";
+import { CLIP_FRAG, type PickRay } from "./picking";
 import { Problem } from "./problem";
 import { nearestOnSegment, SNAP_RADIUS } from "./snap";
 import type { Vec3 } from "./types";
@@ -37,7 +37,7 @@ const ringsOf = (s: Shape): readonly Vec3[][] =>
 const least = (s: Shape) => (s.kind === "polygon" ? 3 : 2);
 const alike = (a: Vec3, b: Vec3) => a.every((v, i) => v === b[i]);
 
-/** The shape being edited, drawn: its edges and a dot at each corner, over everything else. */
+/** The shape being edited, drawn: its edges and a dot at each corner, over everything else, and whole under a Section. */
 export class EditLines {
   readonly object = new Group();
   private readonly lines = new LineSegments(
@@ -67,6 +67,10 @@ export class EditLines {
     for (const o of [this.lines, this.dots]) {
       o.frustumCulled = false;
       o.renderOrder = 999;
+      // no Section takes away what can still be grabbed, least of all one in its own plane
+      o.material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(CLIP_FRAG, "");
+      };
     }
     this.object.add(this.lines, this.dots);
   }

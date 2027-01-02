@@ -904,8 +904,8 @@ function polygonFailures(): string[] {
   const out: string[] = [];
   const others = scene.children.filter((o) => o !== polygons.object && o.visible);
   for (const o of others) o.visible = false;
-  const drawn = () => {
-    const px = canvasPixels(() => renderer.render(scene, camera));
+  const drawn = (by: PerspectiveCamera | OrthographicCamera = camera) => {
+    const px = canvasPixels(() => renderer.render(scene, by));
     let n = 0;
     for (let i = 4; i < px.length; i += 4)
       if (px[i] !== px[0] || px[i + 1] !== px[1] || px[i + 2] !== px[2]) n++;
@@ -931,6 +931,46 @@ function polygonFailures(): string[] {
   host.setSection(sectionSpec({ ...g, centre: at(0, 1, 0) }, "behind"));
   if (drawn() !== 0) out.push("a Section does not clip the upright Polygon");
   host.setSection(null);
+
+  // and by a parallel camera 10 km away that sees 50 m, half a metre is enough
+  const middle = upright.outline
+    .reduce<Vec3>((s, p) => [s[0] + p[0], s[1] + p[1], s[2] + p[2]], [0, 0, 0])
+    .map((v) => v / upright.outline.length) as Vec3;
+  const far = new OrthographicCamera(-25, 25, 25, -25, 1, 20_000);
+  far.up.set(0, 0, 1);
+  far.position.set(...host.toScene([middle[0], middle[1] - 10_000, middle[2]]));
+  far.lookAt(...host.toScene(middle));
+  const seen = drawn(far);
+  if (seen === 0) out.push("a parallel camera sees no upright Polygon");
+  for (const keep of ["behind", "front"] as const) {
+    host.setSection(sectionSpec(g, keep));
+    const left = drawn(far);
+    if (left < seen * 0.999)
+      out.push(`${keep} its own Section, a parallel camera sees ${left} of ${seen} pixels`);
+  }
+  host.setSection(sectionSpec({ ...g, centre: at(0, 0.5, 0) }, "behind"));
+  const past = drawn(far);
+  if (past !== 0) out.push(`a parallel camera sees ${past} pixels past the Section`);
+  host.setSection(null);
+
+  // the lines that edit it are whole under any Section, its own above all
+  only.object.visible = false;
+  const editing = new EditLines(undefined, undefined, host.frame);
+  editing.set(upright);
+  scene.add(editing.object);
+  const lines = drawn();
+  if (lines === 0) out.push("the lines that edit a Polygon draw nothing");
+  for (const centre of [PLACE, at(0, 1, 0)])
+    for (const keep of ["behind", "front"] as const) {
+      host.setSection(sectionSpec({ ...g, centre }, keep));
+      const left = drawn();
+      if (left !== lines)
+        out.push(`${keep} a Section, ${left} of ${lines} editing pixels are left`);
+    }
+  host.setSection(null);
+  scene.remove(editing.object);
+  editing.dispose();
+  only.object.visible = true;
 
   // outline alone: its line is hit from 2 px away, not from 12, and not inside
   only.apply({ colour: [86, 180, 233], fill: 0, highlight: null });

@@ -79,13 +79,17 @@ export function polygonTriangles({ outline, openings }: Polygon): number[] {
   return length(normal) > 0 ? trianglesAlong([outline, ...openings], unit(normal), from) : [];
 }
 
-/** Clip only what is past a plane by more than a ten-thousandth of its distance from the eye. */
+/**
+ * Clip only what is past a plane by more than a share of its distance from the
+ * eye: a ten-thousandth, under a pixel in perspective. A parallel camera's
+ * distance says nothing of its scale, so there only what rounding needs.
+ */
 function clipLate(m: ShaderMaterial) {
   m.fragmentShader = m.fragmentShader.replace(
     CLIP_FRAG,
     ShaderChunk.clipping_planes_fragment.replaceAll(
       "> plane.w",
-      "> plane.w + 1.0e-4 * length( vClipPosition )",
+      "> plane.w + ( isOrthographic ? 1.0e-6 : 1.0e-4 ) * length( vClipPosition )",
     ),
   );
 }
