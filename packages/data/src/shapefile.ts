@@ -23,7 +23,8 @@ const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLen
  * as its .prj says it, or null: nothing is reprojected. Each is named by the
  * first attribute that seems to be a name, else by its record number. A record
  * of several pieces gives one of each, all with its name and attributes. A
- * shape without elevations is at elevation 0. Throws the Problems
+ * shape without elevations is at elevation 0, and a record marked as deleted is
+ * passed over. Throws the Problems
  * `shapefile.invalid`, and `shapefile.kind` for one of points or surfaces.
  */
 export function readShapefile(parts: ShapefileParts): ReadLines & { crs: string | null } {
@@ -45,16 +46,17 @@ export function readShapefile(parts: ShapefileParts): ReadLines & { crs: string 
   const rows = dbf ? readDbf(dbf, cpg) : null;
   if (rows && rows.length !== records.length)
     throw invalid(`${records.length} shapes, but ${rows.length} rows of attributes`);
-  const nameAt = findNameColumn(Object.keys(rows?.[0] ?? {}));
+  const nameAt = findNameColumn(Object.keys(rows?.find((r) => r) ?? {}));
 
   const found = new Gathering();
   for (const [i, at] of records.entries()) {
+    if (rows?.[i] === null) continue; // deleted, though the file still holds it
     const attributes = rows?.[i] ?? {};
     const own = nameAt === undefined ? null : Object.values(attributes)[nameAt];
     const named: Named = { name: String(own ?? i + 1), attributes };
     const end = at + 8 + view.getInt32(at + 4) * 2;
     const rings = ringsAt(view, at + 8, end);
-    if (!rings) found.leave(named.name, i + 1, "no geometry");
+    if (!rings?.length) found.leave(named.name, i + 1, "no geometry");
     else if (kind % 10 === 3) for (const r of rings) found.polyline(named, i + 1, r);
     else for (const [outline, ...in_] of pieces(rings)) found.polygon(named, i + 1, outline, in_);
   }
@@ -99,7 +101,7 @@ function turn(ring: readonly Place[]): number {
   return sum;
 }
 
-function holds(ring: readonly Place[], [x, y]: Place): boolean {
+function holds(ring: readonly Place[], [x, y]: readonly [number, number]): boolean {
   let inside = false;
   for (const [i, a] of ring.entries()) {
     const b = ring[(i + 1) % ring.length] as Place;
@@ -109,29 +111,61 @@ function holds(ring: readonly Place[], [x, y]: Place): boolean {
   return inside;
 }
 
+/** A place inside a ring: the middle of its widest stretch, halfway up the tallest step between its corners. */
+function within(ring: readonly Place[]): [number, number] {
+  const ys = ring.map((p) => p[1]).sort((a, b) => a - b);
+  let [y, tallest] = [ys[0] ?? 0, 0];
+  for (const [i, top] of ys.entries()) {
+    const low = ys[i - 1] ?? top;
+    if (top - low > tallest) [y, tallest] = [(low + top) / 2, top - low];
+  }
+  const xs: number[] = [];
+  for (const [i, a] of ring.entries()) {
+    const b = ring[(i + 1) % ring.length] as Place;
+    if (a[1] > y !== b[1] > y) xs.push(((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]);
+  }
+  xs.sort((a, b) => a - b);
+  let [x, widest] = [xs[0] ?? ring[0]?.[0] ?? 0, 0];
+  for (let i = 0; i + 1 < xs.length; i += 2) {
+    const [l, r] = [xs[i] as number, xs[i + 1] as number];
+    if (r - l > widest) [x, widest] = [(l + r) / 2, r - l];
+  }
+  return [x, y];
+}
+
 /**
  * A record's rings as its separate pieces, each an outline and then its
- * openings. Outlines turn clockwise and openings the other way; some programs
- * write both reversed, so the largest ring, always an outline, says which. An
- * opening goes to the smallest outline round it; with none it is an outline.
+ * openings. Outlines should turn clockwise and openings the other way, but
+ * programs get it wrong, so what a ring lies within says which it is: an
+ * opening is within an odd number of others, and is the smallest outline's of
+ * those. Its inside is asked, not its corners, which may lie on another ring.
  */
 function pieces(rings: readonly Place[][]): [Place[], ...Place[][]][] {
-  const turns = rings.map(turn);
-  const largest = turns.reduce((m, t) => (Math.abs(t) > Math.abs(m) ? t : m), 0);
-  const isOutline = (k: number) => (turns[k] as number) * largest >= 0;
-  const out = new Map<number, [Place[], ...Place[][]]>();
-  for (const [k, r] of rings.entries()) if (isOutline(k)) out.set(k, [r]);
-  const outlines = [...out.entries()].sort(
-    ([a], [b]) => Math.abs(turns[a] as number) - Math.abs(turns[b] as number),
+  const all = rings.map((ring, k) => {
+    let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, y] of ring) {
+      w = Math.min(w, x);
+      s = Math.min(s, y);
+      e = Math.max(e, x);
+      n = Math.max(n, y);
+    }
+    return { k, ring, area: Math.abs(turn(ring)), at: within(ring), box: [w, s, e, n] as const };
+  });
+  const bySize = [...all].sort((a, b) => a.area - b.area);
+  const round = all.map(({ area, at }) =>
+    bySize.filter(
+      ({ ring, area: larger, box: [w, s, e, n] }) =>
+        larger > area && at[0] > w && at[0] < e && at[1] > s && at[1] < n && holds(ring, at),
+    ),
   );
-  for (const [k, ring] of rings.entries()) {
+  const isOutline = (k: number) => (round[k]?.length ?? 0) % 2 === 0;
+  const out = new Map<number, [Place[], ...Place[][]]>();
+  for (const { k, ring } of all) if (isOutline(k)) out.set(k, [ring]);
+  for (const { k, ring } of all) {
     if (isOutline(k)) continue;
-    // an opening may touch its outline at a corner: most of a few corners decide
-    const some = ring.filter((_, i) => i % Math.ceil(ring.length / 9) === 0);
-    const round = outlines.find(
-      ([, [o]]) => some.filter((p) => holds(o, p)).length * 2 > some.length,
-    );
-    if (round) round[1].push(ring);
+    const of = round[k]?.find((o) => isOutline(o.k));
+    // rings that cross may leave it none: kept as its own, never lost
+    if (of) out.get(of.k)?.push(ring);
     else out.set(k, [ring]);
   }
   return [...out.values()];
@@ -161,7 +195,8 @@ function decoder(cpg = ""): (b: Uint8Array) => string {
   };
 }
 
-function readDbf(dbf: Uint8Array, cpg?: string): Named["attributes"][] {
+/** The attributes of each row; null for one marked as deleted. */
+function readDbf(dbf: Uint8Array, cpg?: string): (Named["attributes"] | null)[] {
   const view = viewOf(dbf);
   if (dbf.length < 33) throw invalid("its .dbf has no header");
   const count = view.getUint32(4, true);
@@ -186,6 +221,7 @@ function readDbf(dbf: Uint8Array, cpg?: string): Named["attributes"][] {
   if (from > size && count > 0) throw invalid("the fields of its .dbf do not fit its rows");
   return Array.from({ length: count }, (_, i) => {
     const row = head + i * size;
+    if (dbf[row] === 0x2a) return null;
     return Object.fromEntries(
       fields.map(({ name, type, from, to }) => {
         const cell = text(dbf.subarray(row + from, row + to))

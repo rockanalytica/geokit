@@ -136,6 +136,53 @@ describe("readShapefile", () => {
     }
   });
 
+  it("takes a ring within an outline for an opening, though it turns the same way", () => {
+    const rings = [square(0, 100), square(40, 10), square(42, 2)];
+    for (const given of [rings, rings.map(turned)]) {
+      const { polygons } = readShapefile({ shp: shp(5, [given]) });
+      expect(polygons.map((p) => p.openings.length)).toEqual([1, 0]);
+    }
+  });
+
+  it("keeps pieces apart that share an edge, and an opening whose corners are all on its outline", () => {
+    const beside: Ring = [
+      [10, 2],
+      [10, 8],
+      [14, 8],
+      [14, 2],
+      [10, 2],
+    ];
+    const inscribed: Ring = [
+      [0, 5],
+      [5, 10],
+      [10, 5],
+      [5, 0],
+      [0, 5],
+    ];
+    const openings = (...given: Ring[]) =>
+      readShapefile({ shp: shp(5, [given]) }).polygons.map((p) => p.openings.length);
+    expect(openings(square(0, 10), beside)).toEqual([0, 0]);
+    expect(openings(square(0, 10), inscribed)).toEqual([1]);
+  });
+
+  it("passes over a record marked as deleted, the others keeping their own attributes", () => {
+    const rows = dbf([["NAME", "C", 1]], [["A"], ["B"], ["C"]]);
+    const shapes = shp(5, [[square(0, 1)], [square(10, 1)], [square(20, 1)]]);
+    const size = 2;
+    const head = rows.length - 3 * size;
+    for (const [gone, names] of [
+      [0, ["B", "C"]],
+      [1, ["A", "C"]],
+    ] as const) {
+      const marked = rows.slice();
+      marked[head + gone * size] = 0x2a;
+      const r = readShapefile({ shp: shapes, dbf: marked });
+      expect(r.polygons.map((p) => p.name)).toEqual(names);
+      expect(r.polygons[1]?.outline[0]?.[0]).toBe(20);
+      expect(r.left).toEqual([]);
+    }
+  });
+
   it("reads lines, with elevations", () => {
     const { polylines, crs } = readShapefile({
       shp: shp(13, [
@@ -186,6 +233,11 @@ describe("readShapefile", () => {
       { name: "2", at: 2, reason: "too few corners" },
     ]);
     expect(r.polygons.map((p) => p.name)).toEqual(["3"]);
+    // a shape of no parts is none either
+    for (const kind of [3, 5])
+      expect(readShapefile({ shp: shp(kind, [[]]) }).left).toEqual([
+        { name: "1", at: 1, reason: "no geometry" },
+      ]);
   });
 
   it("refuses points, a file cut short anywhere, and attributes of another file", () => {
