@@ -11,14 +11,14 @@ app's own code by RockAnalytica, its copyright holder, under the kit's
 licence; each file brought in is listed in
 [docs/provenance.md](docs/provenance.md).
 
-| Part                                 | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/ui` (`@geokit/ui`)         | `tokens.css`: the design tokens, light and dark, as Tailwind 4 theme variables, with brand slots (`--gk-brand-*`) each app fills; `cn()` for class names.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `packages/viewer` (`@geokit/viewer`) | three.js layers, framework-free: a COPC-style Point Cloud under a point budget (pickable to one point), a Mesh with its crossing under a Section, instanced Blocks, the shared value shader (colormap LUTs, filters, class masks, missing values), and the layer host, which owns the pick pass and the Section (planes, bands, clip boxes) for an app's own Viewer. Control points with their residual arrows, and the Registrations Python fits, read and applied. Facets, and a Coordinate box with its round values. Also colormaps, legends, snapping, measurement, thumbnails, and the shapes of a Stereonet and a rose diagram. The Viewer that draws them stays in each app.               |
-| `python/geokit-geo` (`geokit_geo`)   | Georeferencing's numerical side (ADR 0001): coordinate reference systems named by text, reprojection that keeps every height to its vertical datum, local East-North-Up frames, a suggested UTM zone, CRS search and `.prj` WKT, on pyproj; and Registrations: 3D and 2D similarity and 2D affine fits, robust or not, and several Frames fitted together through Link points. Also the statistics of Attitudes: Orientation sets, concentration, sampling-bias weights and Pole density. With the extra `clouds`: LAS and LAZ files, thinned as they are read, normals, and Facets fitted or grown from a seed; with `meshes`: lighter Meshes. An app's engine imports it in its Own Environment. |
-| `python/geokit-engine`               | The host of an app's Engine: a Python process that answers requests over its stdin and stdout, with no port, its long work reporting progress and cancellable, and large arrays as files. Its protocol is in [its README](python/geokit-engine/README.md).                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `packages/data` (`@geokit/data`)     | Data on its way in and out, on nothing but the language: Meshes written as OBJ, STL and DXF and read from DXF, the boundary loops of a Mesh, Attitudes from a CSV table with the rows left out and why, and when to save (`Autosave`).                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `crates/geokit-env`                  | The desktop core's Environment manager, with no Tauri dependency: the Environment list with a default, finding what the computer offers, the programs it may start (a Python in an Environment, questions to WSL), installing, verifying, repairing and uninstalling an app's own Environment from its `Recipe` with uv (natively, or in WSL with no root), the processes it starts (each ended with its whole tree), the **GPU Lease**, and the host of an app's Engine. Errors are a `Problem` with a code.                                                                                                                                                                                      |
+| Part                                 | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/ui` (`@geokit/ui`)         | `tokens.css`: the design tokens, light and dark, as Tailwind 4 theme variables, with brand slots (`--gk-brand-*`) each app fills; `cn()` for class names.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `packages/viewer` (`@geokit/viewer`) | three.js layers, framework-free: a COPC-style Point Cloud under a point budget (pickable to one point), a Mesh with its crossing under a Section, instanced Blocks, the shared value shader (colormap LUTs, filters, class masks, missing values), and the layer host, which owns the pick pass and the Section (planes, bands, clip boxes) for an app's own Viewer. Control points with their residual arrows, and the Registrations Python fits, read and applied. Facets, and a Coordinate box with its round values. Polygons and Polylines, and editing them. Also colormaps, legends, snapping, measurement, thumbnails, and the shapes of a Stereonet and a rose diagram. The Viewer that draws them stays in each app. |
+| `python/geokit-geo` (`geokit_geo`)   | Georeferencing's numerical side (ADR 0001): coordinate reference systems named by text, reprojection that keeps every height to its vertical datum, local East-North-Up frames, a suggested UTM zone, CRS search and `.prj` WKT, on pyproj; and Registrations: 3D and 2D similarity and 2D affine fits, robust or not, and several Frames fitted together through Link points. Also the statistics of Attitudes: Orientation sets, concentration, sampling-bias weights and Pole density. With the extra `clouds`: LAS and LAZ files, thinned as they are read, normals, and Facets fitted or grown from a seed; with `meshes`: lighter Meshes. An app's engine imports it in its Own Environment.                             |
+| `python/geokit-engine`               | The host of an app's Engine: a Python process that answers requests over its stdin and stdout, with no port, its long work reporting progress and cancellable, and large arrays as files. Its protocol is in [its README](python/geokit-engine/README.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `packages/data` (`@geokit/data`)     | Data on its way in and out, on nothing but the language: Meshes written as OBJ, STL and DXF and read from DXF, the boundary loops of a Mesh, Attitudes from a CSV table with the rows left out and why, Polygons and Polylines from DXF, Shapefile and CSV, flagging places by a Polygon, and when to save (`Autosave`).                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `crates/geokit-env`                  | The desktop core's Environment manager, with no Tauri dependency: the Environment list with a default, finding what the computer offers, the programs it may start (a Python in an Environment, questions to WSL), installing, verifying, repairing and uninstalling an app's own Environment from its `Recipe` with uv (natively, or in WSL with no root), the processes it starts (each ended with its whole tree), the **GPU Lease**, and the host of an app's Engine. Errors are a `Problem` with a code.                                                                                                                                                                                                                  |
 
 ## Using it
 
@@ -27,14 +27,14 @@ app's bundler compiles them.
 
 ```jsonc
 // package.json
-"@geokit/ui": "github:rockanalytica/geokit#v0.13.0&path:packages/ui",
-"@geokit/viewer": "github:rockanalytica/geokit#v0.13.0&path:packages/viewer",
-"@geokit/data": "github:rockanalytica/geokit#v0.13.0&path:packages/data"
+"@geokit/ui": "github:rockanalytica/geokit#v0.14.0&path:packages/ui",
+"@geokit/viewer": "github:rockanalytica/geokit#v0.14.0&path:packages/viewer",
+"@geokit/data": "github:rockanalytica/geokit#v0.14.0&path:packages/data"
 ```
 
 ```toml
 # Cargo.toml
-geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.13.0" }
+geokit-env = { git = "https://github.com/rockanalytica/geokit", tag = "v0.14.0" }
 ```
 
 ### Brand slots
@@ -205,12 +205,12 @@ rather than show a wrong number. A shift to WGS 84 in the CRS's text
 ### Georeferencing in Python
 
 Each release on GitHub has the `geokit_geo` wheel attached
-(`geokit_geo-0.13.0-py3-none-any.whl`): an Own Environment's Recipe installs
+(`geokit_geo-0.14.0-py3-none-any.whl`): an Own Environment's Recipe installs
 that file. For development, a git dependency on the tag works too:
 
 ```toml
 # an app engine's pyproject.toml
-geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.13.0", subdirectory = "python/geokit-geo" }
+geokit-geo = { git = "https://github.com/rockanalytica/geokit", tag = "v0.14.0", subdirectory = "python/geokit-geo" }
 ```
 
 ```python
@@ -348,7 +348,72 @@ const [outline, ...openings] = boundaryLoops(mesh); // the longest first
 const { bytes, origin } = writeStl([mesh]); // float32: show the origin with the file
 ```
 
-Nothing here draws or asks: each part gives data, and the app does the rest.
+### Polygons, and flagging by them
+
+```ts
+import {
+  atElevation,
+  flagInside,
+  parseCsv,
+  parseDxfLines,
+  proposeLineColumns,
+  proposeLineKind,
+  readLines,
+  readShapefile,
+  suggestElevation,
+} from "@geokit/data";
+
+const { polygons, polylines, left, warnings } = parseDxfLines(text); // named by layer
+const leases = readShapefile({ shp, dbf, prj, cpg }); // attributes, and crs as the .prj's text
+const table = parseCsv(csv);
+const columns = proposeLineColumns(table.header); // x, y, z, name: shown, to confirm
+const drawn = readLines(table, columns, proposeLineKind(table, columns)); // the kind too
+
+// 1 or 0 for each place, xyz interleaved: points, or Blocks by their centres
+const below = flagInside(centres, polygon, [0, 0, -1]); // straight down
+const near = flagInside(centres, polygon, sectionDirection(0, 0), { before: 12.5, after: 12.5 });
+
+// a drawing's elevation is often a placeholder: propose another, and apply the one confirmed
+const proposed = suggestElevation(polygon, [centres, points], projectCentre); // or null
+if (proposed) polygon = atElevation(polygon, proposed.elevation);
+```
+
+Limits are measured from the Polygon's own elevation, so one left at 0 or
+10,000 may reach no data at all. `suggestElevation` takes the median of the
+data in the box round the Polygon seen from above, else of all the data, else the
+elevation of the centre given, and says which. That centre is the middle of
+the project's data, not the Scene origin, whose elevation is always 0.
+
+Everything must be in one CRS: nothing here reprojects, and a file without
+elevations is at elevation 0. Show `left` and `warnings`. A Polygon seen from
+its edge has nothing inside it, and fails with `flag.edge_on`. For the
+direction a camera points, give its `getWorldDirection`: the cut is parallel,
+so under a perspective camera it is not quite what the screen shows. What an
+overlap means, and keeping the Flags, is the app's. A million
+places take about 0.1 s, but seconds for an outline of thousands of long
+spikes: run those in a Worker.
+
+```ts
+import { Editing, EditLines, Measuring, PolygonLayer, rayPlane } from "@geokit/viewer";
+
+const layer = host.add(
+  new PolygonLayer(polygons, { colour: [240, 228, 66], fill: 0.3, highlight: null }, host.frame),
+);
+// editing one: take it out of the layer, and put editing.shape back after
+const lines = new EditLines(undefined, undefined, host.frame);
+scene.add(lines.object);
+const editing = new Editing(polygon, () => lines.set(editing.shape, corner));
+lines.set(polygon);
+const corner = editing.cornerAt([x, y], (p) => host.screenOf(p, camera)); // or edgeAt, to insert
+const to = corner && rayPlane(host.ray(x, y, camera), corner.point, viewDirection); // or a snap
+if (to) editing.move(corner, to); // as the pointer moves; then drop(), and undo()
+// a new one: its corners are measuring.points
+const measuring = new Measuring({
+  set: (p) => lines.set({ kind: "polygon", outline: [...p], openings: [] }),
+});
+```
+
+Nothing in `@geokit/data` draws or asks: each part gives data, and the app does the rest.
 `Autosave` takes the app's own `send` and timings; throw `SaveStopped` from
 `send` when someone else saved first, and it waits for `resumeSaving`.
 

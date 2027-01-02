@@ -148,9 +148,13 @@ export class Measuring {
   private pointer: Vec3 | null = null;
   private finished = false;
 
-  /** `onChange` is called after every change, to redraw and to write the numbers. */
+  /**
+   * `line` is what draws the points: a MeasureLine, or anything that can, such
+   * as `EditLines` for the corners of a new Polygon. `onChange` is called after
+   * every change, to redraw and to write the numbers.
+   */
   constructor(
-    private readonly line: MeasureLine,
+    private readonly line: { set(points: readonly Vec3[]): void },
     private readonly onChange: () => void = () => undefined,
   ) {}
 

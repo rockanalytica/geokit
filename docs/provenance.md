@@ -26,8 +26,10 @@ Written here, not taken from an app: `crates/geokit-env/src/install.rs`,
 `packages/viewer/src/host.ts`, `legend.ts`, `measure.ts`, `vec.ts`,
 `layers/blocks.ts`, `layers/frusta.ts`, `layers/image.ts`, `image.worker.ts`, `image.start.ts`,
 `lasso.ts`, `playground/`, and their tests;
-`packages/data/src/problem.ts`, `mesh.ts`, `meshFiles.ts`;
-`packages/viewer/src/lonlat.ts`, `rose.ts`, `layers/facets.ts`, `thumbnail.ts`;
+`packages/data/src/problem.ts`, `mesh.ts`, `meshFiles.ts`, `lines.ts`, `flag.ts`, `elevation.ts`,
+`dxfLines.ts`, `lineTable.ts`, `shapefile.ts`;
+`packages/viewer/src/lonlat.ts`, `rose.ts`, `layers/facets.ts`, `layers/patches.ts`,
+`layers/polygons.ts`, `edit.ts`, `thumbnail.ts`;
 `fixtures/orientation/make.py`; `fixtures/facets/make.py`;
 `python/geokit-geo/src/geokit_geo/images.py`; `fixtures/image/make.py`;
 `python/geokit-geo/src/geokit_geo/facets.py`, `meshes.py`, `extras.py`;

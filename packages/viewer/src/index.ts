@@ -1,7 +1,7 @@
 // three.js layers the apps share: a point cloud, a mesh, blocks, camera
-// frusta, control points, Facets, a Coordinate box, Images, the value shader they colour through, GPU picking,
+// frusta, control points, Facets, Polygons and Polylines, a Coordinate box, Images, the value shader they colour through, GPU picking,
 // section planes, a layer host that ties them together, a legend, a
-// measurement, a lasso, the Registrations Python fits, reading Images, and the
+// measurement, the editing of a Polygon, a lasso, the Registrations Python fits, reading Images, and the
 // shapes of a Stereonet and a rose diagram. Framework-free, and named for no
 // app's domain. The Viewer that draws them is each app's own.
 //
@@ -9,7 +9,7 @@
 // package's subpaths — `./value`, `./picking`, `./section`, `./direction`,
 // `./host`, `./legend`, `./measure`, `./colormap`, `./frusta`, `./lasso`, `./control`,
 // `./registration`, `./image`, `./image-layer`, `./stereonet`,
-// `./rose`, `./box`, `./facets`, `./snap` — are views of the same
+// `./rose`, `./box`, `./facets`, `./snap`, `./polygons`, `./edit` — are views of the same
 // names, never more. `./image.worker` is a Worker's entry, with no names.
 
 export const PACKAGE = "@geokit/viewer" as const;
@@ -28,6 +28,7 @@ export {
   VIRIDIS,
 } from "./colormap";
 export { directionAngles, planeAttitude, planeNormal, sectionDirection } from "./direction";
+export { type CornerRef, Editing, EditLines } from "./edit";
 export {
   boundsToScene,
   chooseOrigin,
@@ -140,6 +141,13 @@ export {
   type MeshSource,
   type MeshView,
 } from "./layers/mesh";
+export {
+  type Polygon,
+  PolygonLayer,
+  type PolygonView,
+  type Polyline,
+  polygonTriangles,
+} from "./layers/polygons";
 export {
   applyValue,
   CONTINUOUS_LUT_SIZE,

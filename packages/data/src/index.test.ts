@@ -3,11 +3,16 @@ import { expect, it } from "vitest";
 import * as data from "./index";
 
 it("exports what apps use, and nothing by accident", () => {
-  expect(Object.keys(data).sort()).toEqual([
-    ...["Autosave", "Problem", "SaveStopped", "boundaryLoops", "cellNumber", "checkMesh"],
-    ...["parseCsv", "parseDxf", "proposeAttitudeColumns", "readAttitudes"],
-    ...["writeDxf", "writeObj", "writeStl"],
-  ]);
+  expect(Object.keys(data).sort()).toEqual(
+    [
+      ...["Autosave", "Problem", "SaveStopped", "boundaryLoops", "cellNumber", "checkMesh"],
+      ...["parseCsv", "parseDxf", "proposeAttitudeColumns", "readAttitudes"],
+      ...["atElevation", "suggestElevation"],
+      ...["parseDxfLines", "flagInside", "polygonCentre", "selfCrossings", "proposeLineColumns"],
+      ...["proposeLineKind", "readLines", "readShapefile"],
+      ...["writeDxf", "writeObj", "writeStl"],
+    ].sort(),
+  );
 });
 
 it("imports nothing but its own files", () => {

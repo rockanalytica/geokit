@@ -50,6 +50,11 @@ const NAMES: Record<string, readonly string[]> = {
   x: ["x", "east", "easting", "este", "leste", "utm e", "coord x"],
   y: ["y", "north", "northing", "norte", "utm n", "coord y"],
   z: ["z", "elev", "elevation", "cota", "elevacao", "altitude", "rl", "coord z"],
+  name: ["name", "polygon name", "line name", "nome", "nombre"],
+  id: [
+    ...["id", "polygon", "polygon id", "polyline", "line", "line id"],
+    ...["poligono", "linha", "linea"],
+  ],
   count: ["count", "quantity", "qty", "quantidade", "contagem"],
 };
 
@@ -63,6 +68,16 @@ const plain = (s: string) =>
     .replace(/[\s_.-]+/g, " ")
     .trim();
 
+/** The first column with a name known for `what`, one of `NAMES`. */
+export function findColumn(header: readonly string[], what: string): number | undefined {
+  const at = header.findIndex((h) => NAMES[what]?.includes(plain(h)));
+  return at < 0 ? undefined : at;
+}
+
+/** The column that names what a row is of: a name before a number. */
+export const findNameColumn = (header: readonly string[]) =>
+  findColumn(header, "name") ?? findColumn(header, "id");
+
 /**
  * The columns a header seems to name, in English, Portuguese or Spanish, for
  * the app to show and the person to confirm; one it cannot tell is left out.
@@ -70,11 +85,7 @@ const plain = (s: string) =>
  * and some the strike, and the Attitudes would come out 90° wrong.
  */
 export function proposeAttitudeColumns(header: readonly string[]): Partial<AttitudeColumns> {
-  const names = header.map(plain);
-  const find = (what: string) => {
-    const at = names.findIndex((n) => NAMES[what]?.includes(n));
-    return at < 0 ? undefined : at;
-  };
+  const find = (what: string) => findColumn(header, what);
   const [dip, dipDirection, strike, count] = ["dip", "dipDirection", "strike", "count"].map(find);
   const [x, y, z] = ["x", "y", "z"].map(find);
   const out: Partial<AttitudeColumns> = {};

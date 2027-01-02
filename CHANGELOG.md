@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.14.0 (2027-01-02)
+
+Polygons and Polylines: read from files, drawn, edited by hand, and used to
+flag points, Blocks or any other places. Nothing an app uses changed.
+
+### @geokit/data
+
+- `parseDxfLines`, `readShapefile`, and `readLines` for a CSV table: Polygons,
+  with their openings, and Polylines. What could not be used comes back with
+  why, and what crosses itself or sits in a DXF block with a warning.
+  `proposeLineColumns` and `proposeLineKind` propose, for a person to confirm.
+- `flagInside`: which places are inside a Polygon seen along a direction,
+  between limits if given. `polygonCentre` is where those are measured from.
+- `selfCrossings`: where a Polygon's edges cross.
+- `atElevation`: a copy of a Polygon or Polyline with every corner at one
+  elevation, and `suggestElevation`: one to propose, from the data in the box
+  round it, else all the data, else the project's centre.
+
+### @geokit/viewer
+
+- `PolygonLayer` (`./polygons`): outlines with an optional fill, pickable by
+  their lines, and not eaten by a Section in their own plane.
+- `Editing` and `EditLines` (`./edit`): move, add and take away corners, move
+  it all, close a Polyline, undo.
+- `Measuring` takes anything with `set(points)` in place of a `MeasureLine`.
+
 ## 0.13.0 (2026-12-27)
 
 A new Python package, `geokit-engine` (`geokit_engine`): the host of an
